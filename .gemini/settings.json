@@ -8,19 +8,23 @@
         "lfx-mcp"
       ],
       "env": {
-        "LANGFLOW_SERVER_URL": "http://localhost:7860"
+        "LANGFLOW_SERVER_URL": "http://localhost:7860",
+        "UV_LINK_MODE": "copy"
       }
     },
     "nixos": {
       "command": "C:\\Users\\gax19\\AppData\\Local\\UniGetUI\\Chocolatey\\bin\\uvx.exe",
       "args": [
         "mcp-nixos"
-      ]
+      ],
+      "env": {
+        "UV_LINK_MODE": "copy"
+      }
     },
     "kubernetes": {
       "command": "npx",
       "args": [
-        "-y",
+        "--no-install",
         "mcp-server-kubernetes"
       ]
     },
@@ -41,7 +45,7 @@
     "sequentialthinking": {
       "command": "npx",
       "args": [
-        "-y",
+        "--no-install",
         "@modelcontextprotocol/server-sequential-thinking"
       ]
     },
@@ -51,18 +55,24 @@
         "mcp-server-git",
         "--repository",
         "."
-      ]
+      ],
+      "env": {
+        "UV_LINK_MODE": "copy"
+      }
     },
     "time": {
       "command": "C:\\Users\\gax19\\AppData\\Local\\UniGetUI\\Chocolatey\\bin\\uvx.exe",
       "args": [
         "mcp-server-time"
-      ]
+      ],
+      "env": {
+        "UV_LINK_MODE": "copy"
+      }
     },
     "memory": {
       "command": "npx",
       "args": [
-        "-y",
+        "--no-install",
         "@modelcontextprotocol/server-memory"
       ]
     },
@@ -73,7 +83,7 @@
     "filesystem": {
       "command": "npx",
       "args": [
-        "-y",
+        "--no-install",
         "@modelcontextprotocol/server-filesystem",
         "D:\\Projects\\CyberSwissArmyKnife\\CyberSwissArmyKnife"
       ]
