@@ -87,6 +87,16 @@
         "@modelcontextprotocol/server-filesystem",
         "D:\\Projects\\CyberSwissArmyKnife\\CyberSwissArmyKnife"
       ]
+    },
+    "obs-mcp": {
+      "command": "npx",
+      "args": [
+        "--no-install",
+        "obs-mcp"
+      ],
+      "env": {
+        "OBS_WEBSOCKET_PASSWORD": "${OBS_WEBSOCKET_PASSWORD}"
+      }
     }
   }
 }
