@@ -1,6 +1,6 @@
-# 🛡️ Cyber Swiss Army Knife - AI Agent Skill Generator 
+# 🛡️ Cyber Swiss Army Knife — Sovereign Pentest Fleet & HermesAgent Suite
 
-A local-first, highly specialized personal AI infrastructure and pentesting environment that bridges a Windows host with a WSL (Ubuntu) backend. This system is designed around a "markdown-first" philosophy for processing penetration testing logs, categorizing MITRE ATT&CK tactics, and orchestrating workflows using local LLMs.
+A local-first, declarative penetration testing and AI-assisted security operations suite built on **Nix Flakes**, **HermesAgent**, and **Bubblewrap** sandboxing. Designed around a **Markdown-first** philosophy (`SOUL.md`, `SKILL.md`, and shared memory files), it runs reproducibly across **NixOS**, **Generic Linux**, **macOS (Apple Silicon & Intel)**, **Windows 10/11 (NixOS-WSL2)**, and **Kubernetes (K3s)** without polluting the host OS.
 
 ---
 
@@ -8,48 +8,95 @@ A local-first, highly specialized personal AI infrastructure and pentesting envi
 
 ```mermaid
 graph TD
-    A[Local Documents & Logs] -->|1. Read by script| B[Python Client]
-    B -->|2. POST API Request| C[Langflow API localhost:7860]
-    C -->|3. Query Local Model| D[Ollama Local LLMs]
-    D -->|4. Return Response| C
-    C -->|5. Write Markdown Output| E[Obsidian Vault SKILLS.md]
-    F[Telegram Bot Admin Control] -.->|Secure remote command| G[OpenClaw Tailnet]
+    A[Operator Terminal / Mobile Companion] -->|just recon / enum / forensics| B[Nix Flake Ephemeral DevShell]
+    B -->|Bubblewrap / POSIX Sandbox| C[Jailed HermesAgent]
+    C -->|Local OpenAI API :11434| D[Local OS Ollama LLMs]
+    C -->|Auto-loaded Runbooks & Personas| E[Flake/Souls & Flake/skills]
+    C -->|Stdio Tooling| F[Local MCP Servers]
+    B -->|2-of-2 Shamir + Rage + AES-256-GCM| G[ISO/IEC 27037 Evidence Vault]
+    C -.->|Discovery :9900| H[Agent2Agent A2A v1.0 Gateway]
 ```
 
-### 1. Core philosophy
-The system is inspired by the **markdown-first** philosophy, using structured markdown files as the primary knowledge base. This ensures maximum portability, long-term readability, and easy searchability with standard command-line tools.
+### 1. Core Philosophy
+- **Markdown-First Knowledge:** Personas (`SOUL.md`), operational runbooks (`SKILL.md`), and engagement memories live as plain Markdown files—portable, version-controlled, and searchable with standard CLI tools.
+- **100% Declarative & Hermetic:** Every security tool, Python library, and system configuration is pinned in `Flake/flake.lock`.
+- **Zero Host Contamination:** PTES toolchains run inside disposable Nix `devShells` and unprivileged Linux namespaces (`bwrap` on Linux/WSL) or POSIX sandboxes (macOS).
+- **Dual-Custody Forensic Integrity:** Captured artifacts are sealed with a 2-of-2 Two-Man Rule (`evidence-vault`) using Shamir's Secret Sharing (`ssss`), `rage` (Age), and AES-256-GCM so neither the operator nor the client can decrypt evidence alone.
 
 ### 2. Infrastructure Stack
-* **Host Environment**: Windows with PyCharm IDE.
-* **Backend Environment**: Ubuntu on WSL for Linux-native security and network tools.
-* **Local LLMs**: [Ollama](https://ollama.com/) running local, offline models (such as `qwen3.5:0.8b`) to ensure privacy and data ownership.
-* **Orchestration**: [Langflow](https://www.langflow.org/) exposing a local orchestration pipeline API at `http://localhost:7860`.
-* **IDE Integration**: MCP (Multi-Capability Peripheral) servers bridge PyCharm with the WSL filesystem and tools.
-* **Secure Remote Access**: [OpenClaw](https://github.com/openclaw) configured on a Tailscale network (Tailnet), with a Telegram Bot for remote administrative control and notifications.
+- **Package & System Management:** [Nix](https://nixos.org/) with Flakes (`nix-darwin` on macOS, `NixOS-WSL` on Windows, standalone Nix on Ubuntu/Debian/Fedora/Arch).
+- **AI Agent Runtime:** [HermesAgent](https://hermes-agent.nousresearch.com/) running in jailed per-stage sandboxes (`~/.cache/jailed-hermes/<stage>/`) with persistent shared memory (`~/.local/share/hermes/memories/`).
+- **Local LLMs:** [Ollama](https://ollama.com/) installed natively on the host OS (`http://127.0.0.1:11434/v1`), defaulting to `qwen2.5-coder:7b` with lightweight fallbacks (`qwen2.5-coder:1.5b`, `qwen3.5:0.8b`).
+- **MCP Tooling:** Pre-wired local Model Context Protocol servers (`filesystem`, `sequentialthinking`, `memory`, `time`, `nixos`, `kubernetes`, `context7`).
+- **Documentation & Playbooks:** [MyST / Jupyter Book](https://mystmd.org/) with Typst PDF and DOCX exports, plus four interactive OS-specific Jupyter playbooks.
 
 ---
 
 ## 📁 Repository Structure
 
-* `trigger_langflow.py` - Standard library-only portable Python script to stream text/docs to the Langflow API.
-* `ARCHITECTURE.md` - Core system architecture specifications.
-* `MEMORY.md` - Operational log of recent configuration changes and wins.
-* `Langflow/` - Custom Langflow pipeline exports and definitions.
-* `Documents/` / `Source-Documents/` - Markdown files, log inputs, and reference docs.
-* `Skills/` - Structured capability files and pentesting checklists output by the system.
-* `Snippets/` - Useful helper scripts and configurations.
+- **`Journal.md`** — Development journal detailing the transition to Nix Flakes, jailed DevShells, HermesAgent, and the Dual-Custody Evidence Vault.
+- **`Architecture.md`** — Plain-language Nix Flake primer and multi-node fleet topology guide.
+- **`Troubleshooting-Log.md`** — Verified root-cause engineering fixes for local LLM VRAM sizing, Nix, and K3s.
+- **`myst.yml` & `exports/`** — MyST configuration and compiled documentation (`exports/Journal.pdf`, `exports/Journal.docx`).
+- **`Flake/`** — Standalone penetration testing suite:
+  - `flake.nix` / `flake.lock` — Pinned multi-OS configurations, PTES DevShells, and appliance image builders (ISO, LXC, Docker, OVA, VMDK, VHDX, QCOW2).
+  - `justfile` — Unified command-line interface (48+ recipes for DevShells, OS builds, Ollama setup, Kubernetes, and Evidence Vault).
+  - `hermes-config.yaml` & `JailedHermes.nix` — Local Ollama configuration, MCP servers, and Bubblewrap/POSIX sandboxing.
+  - `Souls/` & `skills/` — PTES-aligned security personas (`cyber-*.md`) and `SKILL.md` runbooks.
+  - `Notebooks/` — Four interactive Jupyter Operations Playbooks (NixOS, Generic Linux, macOS, Windows WSL2).
+  - `k8s/` — Declarative Kubernetes manifests for PTES Stages 1–6.
+- **`Documents/`** — Hardware schematics, mechanical drawings, and assembly references for the physical CyberSwiss Army Knife device.
+- **`Source-Documents/` & `Documentation/`** — Product briefs, reference manuals, and operational notes.
+- **`Snippets/`** — Standalone Python utility scripts.
 
 ---
 
 ## 🛠️ Getting Started
 
 ### Prerequisites
-1. **Python 3.10+** (using only standard libraries for the integration script).
-2. **Ollama** installed locally and running.
-3. **Langflow** running on port `7860`.
+1. **Nix** with Flakes enabled (`experimental-features = nix-command flakes`).
+2. **`just`** command runner (optional—all recipes can also be run directly via `nix develop`).
+3. **Ollama** installed locally on your OS.
 
-### Running the Integration Script
-To send document text to your local Langflow pipeline:
-```powershell
-python trigger_langflow.py --flow-id <YOUR_FLOW_ID> --path <PATH_TO_DOCUMENT>
+### 1. Install & Provision Local Ollama
+```bash
+cd Flake
+
+# Install Ollama natively for your OS (macOS, Linux, NixOS, or WSL2)
+just ollama-install
+
+# Pull the default coding/security model (or qwen2.5-coder:1.5b for lower-RAM laptops)
+just ollama-pull qwen2.5-coder:7b
+
+# Verify Ollama is reachable on [http://127.0.0.1:11434](http://127.0.0.1:11434)
+just ollama-status
+```
+
+### 2. Launch an Ephemeral PTES DevShell
+```bash
+# List all available recipes
+just
+
+# Enter a sandboxed PTES stage environment
+just recon          # Stage 1: Passive Recon & OSINT
+just enum           # Stage 2: Active Scanning & Enumeration
+just vuln           # Stage 3: Vulnerability Assessment
+just exploit        # Stage 4: Controlled Exploitation & PoC Prototyping
+just post-exploit   # Stage 5: Post-Exploitation & Lateral Mapping
+just forensics      # Stage 6: Digital Forensics & Evidence Vault
+just blue-team      # Defensive Auditing & Log Analysis
+just purple-team    # Adversary Emulation & Detection Engineering
+just osint          # Deep OSINT Footprinting
+```
+
+### 3. Open the Interactive OS Playbooks
+```bash
+# Launch JupyterLab with all 4 OS-specific playbooks
+just lab
+```
+
+### 4. Build the Documentation (HTML, Typst PDF & DOCX)
+From the repository root:
+```bash
+myst build --all
 ```
