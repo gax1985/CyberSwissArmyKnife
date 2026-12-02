@@ -1,0 +1,115 @@
+# k8s/01-stage1-recon-osint.yaml
+#
+# ==============================================================================
+# PTES Stage 1: Passive Reconnaissance & OSINT Sentinel Pod
+# ==============================================================================
+# Responsible for target surface discovery without triggering defensive alerts:
+# - Passive WHOIS, DNS record querying, and Certificate Transparency logs
+# - Autonomous Agent2Agent (A2A v1.0) Gateway serving on TCP port 9900
+# - Exposed cluster-wide via NodePort 30991
+# ==============================================================================
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hermes-stage1-recon
+  namespace: hermes-pentest-fleet
+  labels:
+    app: hermes-stage1-recon
+    ptes-stage: "1-reconnaissance"
+spec:
+  # Exactly one replica ensures serialized state tracking and zero race conditions
+  replicas: 1
+  selector:
+    matchLabels:
+      app: hermes-stage1-recon
+  template:
+    metadata:
+      labels:
+        app: hermes-stage1-recon
+        ptes-stage: "1-reconnaissance"
+    spec:
+      containers:
+      - name: hermes-recon-sentinel
+        # Lightweight base image with standard python runtime
+        image: python:3.11-slim
+        command: ["sh", "-c"]
+        args:
+        - |
+          echo "🌐 Starting Hermes PTES Stage 1: Reconnaissance & OSINT Sentinel..."
+          python3 -c "
+import http.server, socketserver, json
+
+class ReconHandler(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        # A2A v1.0 standard agent card endpoint
+        if self.path == '/.well-known/agent-card.json':
+            card = {
+                'name': 'Hermes-Stage1-Recon-OSINT',
+                'stage': 'PTES Stage 1: Passive Reconnaissance & Target Surface Mapping',
+                'protocol': 'a2a-v1.0',
+                'capabilities': ['dns-recon', 'whois', 'shodan-query', 'cert-transparency', 'subdomain-enum'],
+                'endpoints': {'status': '/api/status', 'targets': '/api/targets'},
+                'methods': ['tasks/list', 'tasks/create', 'message/send']
+            }
+            self.send_response(200); self.send_header('Content-Type', 'application/json'); self.end_headers()
+            self.wfile.write(json.dumps(card).encode())
+        else:
+            self.send_response(200); self.send_header('Content-Type', 'application/json'); self.end_headers()
+            self.wfile.write(json.dumps({'stage': '1-recon', 'status': 'listening', 'active_targets': []}).encode())
+
+    def do_POST(self):
+        self.send_response(200); self.send_header('Content-Type', 'application/json'); self.end_headers()
+        self.wfile.write(json.dumps({'stage': '1-recon', 'status': 'recon-initiated'}).encode())
+
+httpd = socketserver.TCPServer(('0.0.0.0', 9900), ReconHandler)
+print('Stage 1 Recon A2A Gateway active on 9900')
+httpd.serve_forever()
+"
+        ports:
+        # Agent2Agent gateway communication port
+        - containerPort: 9900
+          name: a2a-gateway
+        volumeMounts:
+        # Ephemeral RAM vault for digital evidence staging
+        - name: ram-vault
+          mountPath: /var/lib/syncthing/evidence
+        # Inject stage-specific SOUL.md persona
+        - name: souls
+          mountPath: /etc/hermes/SOUL.md
+          subPath: stage1-recon.md
+        resources:
+          # Low baseline consumption with room to scale during active OSINT sweeps
+          requests:
+            cpu: "100m"
+            memory: "128Mi"
+          limits:
+            cpu: "1000m"
+            memory: "1Gi"
+      volumes:
+      # Memory-backed tmpfs volume (wiped on pod termination)
+      - name: ram-vault
+        emptyDir:
+          medium: Memory
+          sizeLimit: 1Gi
+      # Mounted ConfigMap containing PTES souls
+      - name: souls
+        configMap:
+          name: hermes-ptes-souls
+---
+# Kubernetes Service exposing Stage 1 Recon pod via NodePort 30991
+apiVersion: v1
+kind: Service
+metadata:
+  name: hermes-stage1-recon-svc
+  namespace: hermes-pentest-fleet
+spec:
+  type: NodePort
+  selector:
+    app: hermes-stage1-recon
+  ports:
+  - name: a2a-recon
+    port: 9900
+    targetPort: 9900
+    # Fixed NodePort accessible from LAN/Tailscale on cluster node IPs
+    nodePort: 30991

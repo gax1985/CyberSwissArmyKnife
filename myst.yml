@@ -1,0 +1,32 @@
+# See docs at: https://mystmd.org/guide/frontmatter
+version: 1
+project:
+  id: 2655646e-be11-4428-83e2-ba5541a1b828
+  title: "CyberSwiss Army Knife’s Development Journal"
+  description: "Development journal, architecture guide, and multi-OS playbooks for the CyberSwiss Army Knife and HermesAgent suite."
+  authors:
+    - name: Mohammad Al Jokhadar
+  parts:
+    abstract: |
+      Development journal documenting the declarative Nix Flake architecture,
+      HermesAgent orchestration, dual-custody evidence vault, and multi-OS
+      penetration testing playbooks for the CyberSwiss Army Knife project.
+  toc:
+    - file: Journal.md
+    - file: Architecture.md
+    - file: Troubleshooting-Log.md
+    - title: Interactive OS Operations Playbooks
+      children:
+        - file: Flake/Notebooks/01_NixOS_Operations_Playbook.ipynb
+        - file: Flake/Notebooks/02_Linux_Generic_Operations_Playbook.ipynb
+        - file: Flake/Notebooks/03_MacOS_Darwin_Playbook.ipynb
+        - file: Flake/Notebooks/04_Windows_WSL_Operations_Playbook.ipynb
+  exports:
+    - format: typst
+      template: plain_typst_book
+      output: exports/Journal.pdf
+    - format: docx
+      article: Journal.md
+      output: exports/Journal.docx
+site:
+  template: book-theme

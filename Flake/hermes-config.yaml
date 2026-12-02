@@ -1,0 +1,1174 @@
+# ==============================================================================
+# Declarative Hermes Configuration Backup
+# Location: Modules/AI-Agents/hermes-config.yaml
+# ==============================================================================
+# Complete 10-Tier Provider & Fallback Hierarchy:
+# 1. Proxmox-Headless-Tailnet (100.86.152.1)
+# 2. Thinkpad-P50-NixOS-Tailnet (100.70.197.11)
+# 3. Windows11-VM-Tailnet (100.74.39.84)
+# 4. SteamDeck-NixOS-Tailnet (100.71.195.95)
+# 5. Macbook-Air-Tailnet (100.95.185.98)
+# 6. Proxmox-Headless-LAN (192.168.50.92)
+# 7. Thinkpad-P50-NixOS-LAN (192.168.50.91)
+# 8. Windows11-VM-LAN (192.168.50.93)
+# 9. SteamDeck-NixOS-LAN (192.168.50.94)
+# 10. Macbook-Air-Localhost (127.0.0.1)
+# ==============================================================================
+
+# Primary default model identifier for Hermes Agent sessions
+model:
+  # Primary active provider configuration (Local LAN LXC endpoint)
+  default: qwen2.5-coder:7b
+  provider: proxmox-headless-lxc-lan
+  base_url: http://192.168.50.92:11434/v1
+  api_mode: chat_completions
+  api_key: ollama
+context_file_max_chars: 20000
+
+agent:
+  # Same cap; HERMES.md is ~18k chars after slimming (details moved to context-archive/)
+  context_file_max_chars: 20000
+  # 300s HTTP request timeout for deep thinking models (Qwen 3.5 / DeepSeek R1)
+  timeout: 300
+  request_timeout: 300
+  # 5s connection timeout to ensure fast 5-second failover across unreachable or offline fallback nodes
+  connect_timeout: 5
+  # Set restart_limit to 10 to allow full traversal across all 10 multi-node fallback providers
+  restart_limit: 10
+  # Default reasoning effort set to none to bypass prolonged brainstorming tokens and return immediate answers
+  reasoning_effort: none
+
+auxiliary:
+  # Helper jobs run on the fast local Proxmox model instead of Nous Portal (not logged in -> warnings)
+  title_generation:
+    provider: proxmox-headless-lxc-lan
+    model: qwen2.5-coder:7b
+    timeout: 120
+  compression:
+    provider: proxmox-headless-lxc-lan
+    model: qwen2.5-coder:7b
+    timeout: 300
+
+# Dual-Tier Fallback Hierarchy: Tailscale Mesh IPv4s (Tier 1) -> Local & LAN Direct IPs (Tier 2)
+# Capable nodes (8GB+ VRAM: RTX 3060 Ti, RX 580) run qwen2.5-coder:7b as primary master model.
+# Less capable nodes (ThinkPad P50 2GB Quadro, MacBook Air M1 8GB) run optimized SLMs (qwen2.5-coder:1.5b, granite3.1:2b).
+fallback_providers:
+  # 1. Proxmox LXC Tailnet (100.86.152.1) - RTX 3060 Ti 8GB VRAM (Master Coder & Orchestrator)
+  - provider: proxmox-headless-lxc-tailnet
+    model: qwen2.5-coder:7b
+  # 2. Windows 11 VM Tailnet (100.74.39.84) - AMD RX 580 8GB ROCm
+  - provider: windows11-vm-tailnet
+    model: qwen2.5-coder:7b
+  # 3. Proxmox LXC LAN (192.168.50.92) - RTX 3060 Ti 8GB VRAM
+  - provider: proxmox-headless-lxc-lan
+    model: qwen2.5-coder:7b
+  # 4. Windows 11 VM LAN (192.168.50.93) - AMD RX 580 8GB ROCm
+  - provider: windows11-vm-lan
+    model: qwen2.5-coder:7b
+  # 5. ThinkPad P50 (Quadro M1000M 2GB VRAM - fast SLM)
+  - provider: thinkpad-p50-lan
+    model: qwen2.5-coder:1.5b
+  # 6. MacBook Air M1 (8GB Unified RAM - fast SLM)
+  - provider: macbook-air-local
+    model: huihui_ai/granite3.1-dense-abliterated:2b
+
+providers:
+  # ── 1. Proxmox Headless (LAN Direct IP) ─────────────────────
+  proxmox-headless-lxc-lan:
+    # Custom OpenAI API endpoint configuration for Ollama LAN direct IP (/v1 path required for OpenAI API route)
+    provider: custom
+    api_key: "ollama"
+    api: http://192.168.50.92:11434/v1
+    base_url: http://192.168.50.92:11434/v1
+    default_model: qwen2.5-coder:7b
+    model: qwen2.5-coder:7b
+    context_length: 32768
+    ollama_num_ctx: 32768
+    name: "1. Proxmox Headless LXC (LAN - RTX 3060 Ti 8GB VRAM)"
+    discover_models: true
+    models:
+      nemotron-3-nano:4b: {}
+      qwen3.5:9b: {}
+      qwen2.5-coder:7b: {}
+      deepseek-r1:8b: {}
+      huihui_ai/foundation-sec-abliterated:8b: {}
+      huihui_ai/qwen2.5-coder-abliterate:7b: {}
+      huihui_ai/qwen3.5-abliterated:2b: {}
+      huihui_ai/granite3.1-dense-abliterated:2b: {}
+      huihui_ai/granite3.2-vision-abliterated:2b: {}
+      qwen3.5:0.8b: {}
+      gemma4:12b: {}
+      nomic-embed-text-v2-moe: {}
+      granite-embedding:latest: {}
+      samuser3/granite3.2-gemma3:latest: {}
+      heavylildude/magnus-tidewatch:latest: {}
+      granite3-moe:1b: {}
+      granite4:1b: {}
+
+  # ── 2. ThinkPad P50 NixOS (LAN) ─────────────────────────────
+  thinkpad-p50-lan:
+    # Custom OpenAI API endpoint for ThinkPad P50 (NVIDIA Quadro M1000M 2GB VRAM + 64GB DDR4)
+    # Designated for ultra-fast local edge SLMs (qwen2.5-coder:1.5b, granite3.1:2b, qwen3.5:0.8b)
+    provider: custom
+    api_key: "ollama"
+    api: http://192.168.50.91:11434/v1
+    base_url: http://192.168.50.91:11434/v1
+    default_model: qwen2.5-coder:1.5b
+    model: qwen2.5-coder:1.5b
+    context_length: 16384
+    ollama_num_ctx: 16384
+    name: "2. ThinkPad P50 (LAN - Quadro M1000M 2GB VRAM)"
+    discover_models: true
+    models:
+      qwen2.5-coder:1.5b: {}
+      huihui_ai/granite3.1-dense-abliterated:2b: {}
+      qwen3.5:0.8b: {}
+      minicpm-v4.6:1b: {}
+      huihui_ai/granite3.2-vision-abliterated:2b: {}
+      huihui_ai/qwen3.5-abliterated:2b: {}
+
+  # ── 3. Windows 11 VM (LAN) ──────────────────────────────────
+  windows11-vm-lan:
+    # Custom OpenAI API endpoint configuration for Windows 11 VM (AMD Radeon RX 580 8GB ROCm)
+    provider: custom
+    api_key: "ollama"
+    api: http://192.168.50.93:11434/v1
+    base_url: http://192.168.50.93:11434/v1
+    default_model: qwen2.5-coder:7b
+    model: qwen2.5-coder:7b
+    context_length: 32768
+    ollama_num_ctx: 32768
+    name: "3. Windows 11 VM (LAN - RX 580 8GB ROCm)"
+    discover_models: true
+    models:
+      nemotron-3-nano:4b: {}
+      qwen3.5:9b: {}
+      qwen2.5-coder:7b: {}
+      deepseek-r1:8b: {}
+      nomic-embed-text-v2-moe: {}
+
+  # ── 4. Steam Deck NixOS (LAN) ───────────────────────────────
+  steam-deck-lan:
+    # Custom OpenAI API endpoint configuration for Steam Deck LAN IP
+    provider: custom
+    api_key: "ollama"
+    api: http://192.168.50.94:11434/v1
+    base_url: http://192.168.50.94:11434/v1
+    default_model: minicpm-v4.6:1b
+    model: minicpm-v4.6:1b
+    name: "4. Steam Deck (LAN)"
+    discover_models: true
+    models:
+      minicpm-v4.6:1b: {}
+      qwen2.5-coder:1.5b: {}
+      qwen3.5:0.8b: {}
+      nomic-embed-text-v2-moe: {}
+
+  # ── 5. MacBook Air (Localhost MLX) ──────────────────────────
+  macbook-air-local:
+    # Custom OpenAI API endpoint configuration for Localhost MLX (Apple Silicon M1 8GB Unified RAM)
+    provider: custom
+    api_key: "ollama"
+    api: http://127.0.0.1:11434/v1
+    base_url: http://127.0.0.1:11434/v1
+    default_model: huihui_ai/granite3.1-dense-abliterated:2b
+    model: huihui_ai/granite3.1-dense-abliterated:2b
+    context_length: 16384
+    name: "5. MacBook Air M1 (Local Metal/MLX - 8GB Unified RAM)"
+    discover_models: true
+    models:
+      huihui_ai/granite3.1-dense-abliterated:2b: {}
+      samuser3/granite3.2-gemma3:latest: {}
+      qwen2.5-coder:1.5b: {}
+      qwen3.5:0.8b-mlx: {}
+
+  # ── 6. Proxmox Headless (Tailnet IPv4) ──────────────────────
+  proxmox-headless-lxc-tailnet:
+    # Custom OpenAI API endpoint configuration with direct Tailscale IPv4 (RTX 3060 Ti 8GB VRAM)
+    provider: custom
+    api_key: "ollama"
+    api: http://100.86.152.1:11434/v1
+    base_url: http://100.86.152.1:11434/v1
+    default_model: qwen2.5-coder:7b
+    model: qwen2.5-coder:7b
+    context_length: 32768
+    ollama_num_ctx: 32768
+    name: "6. Proxmox Headless LXC (Tailnet - RTX 3060 Ti 8GB VRAM)"
+    discover_models: true
+    models:
+      qwen2.5-coder:7b: {}
+      nemotron-3-nano:4b: {}
+      qwen3.5:9b: {}
+      deepseek-r1:8b: {}
+
+  # ── 7. ThinkPad P50 NixOS (Tailnet IPv4) ────────────────────
+  thinkpad-p50-tailnet:
+    # Custom OpenAI API endpoint configuration for ThinkPad P50 (NVIDIA Quadro M1000M 2GB VRAM + 64GB DDR4)
+    provider: custom
+    api_key: "ollama"
+    api: http://100.70.197.11:11434/v1
+    base_url: http://100.70.197.11:11434/v1
+    default_model: qwen2.5-coder:1.5b
+    model: qwen2.5-coder:1.5b
+    context_length: 16384
+    name: "7. ThinkPad P50 (Tailnet - Quadro M1000M 2GB VRAM)"
+    discover_models: true
+    models:
+      qwen2.5-coder:1.5b: {}
+      huihui_ai/granite3.1-dense-abliterated:2b: {}
+      qwen3.5:0.8b: {}
+
+  # ── 8. Windows 11 VM (Tailnet IPv4) ─────────────────────────
+  windows11-vm-tailnet:
+    # Custom OpenAI API endpoint configuration for Windows 11 VM (AMD Radeon RX 580 8GB ROCm)
+    provider: custom
+    api_key: "ollama"
+    api: http://100.74.39.84:11434/v1
+    base_url: http://100.74.39.84:11434/v1
+    default_model: qwen2.5-coder:7b
+    model: qwen2.5-coder:7b
+    context_length: 32768
+    ollama_num_ctx: 32768
+    name: "8. Windows 11 VM (Tailnet - RX 580 8GB ROCm)"
+    discover_models: true
+    models:
+      qwen3.5:9b: {}
+
+  # ── 9. Steam Deck NixOS (Tailnet IPv4) ──────────────────────
+  steam-deck-tailnet:
+    # Custom OpenAI API endpoint configuration for Steam Deck Tailscale IPv4
+    provider: custom
+    api_key: "ollama"
+    api: http://100.71.195.95:11434/v1
+    base_url: http://100.71.195.95:11434/v1
+    default_model: minicpm-v4.6:1b
+    model: minicpm-v4.6:1b
+    name: "9. Steam Deck (Tailnet)"
+    discover_models: true
+    models:
+      minicpm-v4.6:1b: {}
+
+  # ── 10. MacBook Air (Tailnet IPv4) ──────────────────────────
+  macbook-air-tailnet:
+    # Custom OpenAI API endpoint configuration for MacBook Air Tailscale IPv4
+    provider: custom
+    api_key: "ollama"
+    api: http://100.95.185.98:11434/v1
+    base_url: http://100.95.185.98:11434/v1
+    default_model: qwen3.5:0.8b-mlx
+    model: qwen3.5:0.8b-mlx
+    # Match OLLAMA_CONTEXT_LENGTH on the Mac
+    context_length: 65536
+    name: "10. MacBook Air (Tailnet)"
+    discover_models: true
+    models:
+      qwen3.5:0.8b-mlx: {}
+
+  # ── 11. Google Gemini (Native AI Studio API) ────────────────
+  gemini:
+    provider: gemini
+    base_url: https://generativelanguage.googleapis.com/v1beta
+    default_model: gemini-2.5-flash
+    model: gemini-2.5-flash
+    name: "11. Google Gemini Native"
+    discover_models: true
+    models:
+      gemini-2.5-flash: {}
+      gemini-2.5-pro: {}
+      gemini-3.7-flash: {}
+
+
+mcp_servers:
+  memory:
+    command: npx
+    args:
+      - -y
+      - "@modelcontextprotocol/server-memory"
+  # ── Microsoft OneNote MCP Server ─────────────────────────────
+  # Provides 16 tools for listing notebooks, section groups, sections, pages, search,
+  # content HTML extraction, and creating/updating/deleting OneNote pages.
+  # Supports authentication via manual ONENOTE_ACCESS_TOKEN or Azure OAuth Client credentials.
+  onenote:
+    command: npx
+    args:
+      - -y
+      - onenote-mcp
+    env:
+      # Direct Microsoft Graph OAuth access token (overrides OAuth flow if non-empty)
+      ONENOTE_ACCESS_TOKEN: "${ONENOTE_ACCESS_TOKEN:-}"
+      ONENOTE_AUTH_TOKEN: "${ONENOTE_AUTH_TOKEN:-}"
+      # Azure App Registration Client ID
+      ONENOTE_OAUTH_CLIENT_ID: "${ONENOTE_OAUTH_CLIENT_ID:-}"
+      # Azure App Registration Client Secret
+      ONENOTE_OAUTH_CLIENT_SECRET: "${ONENOTE_OAUTH_CLIENT_SECRET:-}"
+    description: "Microsoft OneNote MCP server for notebook hierarchy navigation, searching, and page content management"
+  macos-journal-filesystem:
+    command: npx
+    args:
+      - -y
+      - "@modelcontextprotocol/server-filesystem"
+      - "/home/hashimoto/Notes/Journal"
+      - "/home/hashimoto/Documents/Journal"
+    description: "Daily Journaling export directory filesystem MCP server"
+  # ── Apple Notes & Books SQLite MCP Servers (Disabled pending Full Disk Access) ──
+  # apple-notes-sqlite:
+  #   command: npx
+  #   args: [-y, mcp-sqlite, "/home/hashimoto/Notes/NoteStore.sqlite"]
+  # apple-books-sqlite:
+  #   command: npx
+  #   args: [-y, mcp-sqlite, "/home/hashimoto/Books/BKLibrary.sqlite"]
+
+  # ── Paperless-AI Document MCP Server (Disabled pending upstream package release) ──
+  # paperless-ai:
+  #   command: npx
+  #   args: [-y, paperless-ai-mcp]
+
+  anki-flashcards:
+    command: npx
+    args:
+      - -y
+      - anki-mcp-server
+    env:
+      ANKI_CONNECT_URL: "http://192.168.50.92:30030"
+    description: "Anki Connect MCP server for flashcard deck creation and quizzing"
+  pixel-health:
+    command: mcp-server-pixel-health
+  vehicle-canbus:
+    command: mcp-server-vehicle-canbus
+  botany-sensors:
+    # Sensor reader for automated botanical monitoring
+    command: mcp-server-botany
+
+  # ── Karakeep Bookmark Manager MCP Server ─────────────────────
+  # Enables HermesAgent to create, search, tag, favorite, and organize web bookmarks,
+  # text notes, and archived assets within the self-hosted Karakeep bookmark service.
+  karakeep:
+    command: npx
+    args:
+      - -y
+      - "@karakeep/mcp"
+    env:
+      # Base URL for Karakeep REST API endpoint on K3s MetalLB LoadBalancer
+      KARAKEEP_API_ADDR: "${KARAKEEP_API_ADDR:-http://192.168.50.247}"
+      # API authentication key for Karakeep operations
+      KARAKEEP_API_KEY: "${KARAKEEP_API_KEY:-hermes-karakeep-api-key}"
+    description: "Karakeep bookmark manager MCP server for saving, searching, and organizing web bookmarks and research notes"
+
+  # ── Home Assistant IoT & Automation MCP Server ───────────────────
+  # Exposes Home Assistant entities, services, templates, and TTS notifications to HermesAgent
+  homeassistant:
+    # Python executable for running the Home Assistant MCP adapter
+    command: python3
+    args:
+      # Script path for the local Home Assistant MCP server adapter
+      - /home/hashimoto/NixOS/Scripts/homeassistant_mcp.py
+    env:
+      # Local LAN address for the Home Assistant instance
+      HASS_URL: "http://192.168.50.140"
+      # API bearer token for Home Assistant authenticated operations
+      HASS_TOKEN: "${HASS_TOKEN}"
+    description: "Home Assistant smart home and IoT control MCP server"
+
+  # ── Multimodal Media Generation Engine MCP Server ────────────────
+  # Bridges HermesAgent to local cluster ComfyUI, TTS-WebUI, and LocalAI
+  multimodal-media-engine:
+    # Python executable for executing the multimodal adapter
+    command: python3
+    args:
+      # Local path to multimodal media generation MCP server script
+      - /home/hashimoto/NixOS/Scripts/multimodal_media_mcp.py
+    env:
+      # API endpoint for ComfyUI image/video workflows on GPU node
+      COMFYUI_API_URL: "http://192.168.50.92:31417"
+      # API endpoint for TTS-WebUI speech synthesis service on K3s
+      TTS_API_URL: "http://192.168.50.92:32327"
+      # API endpoint for LocalAI multimodal server on K3s
+      LOCALAI_API_URL: "http://192.168.50.92:30808"
+    description: "Multimodal Media Generation Engine MCP server"
+
+  # ── OpenProject Enterprise Agile Suite MCP Server ────────────────
+  # Enables HermesAgent to manage Gantt charts, work packages, and study curriculums
+  openproject-agile:
+    # Python runtime executing the OpenProject REST API integration
+    command: python3
+    args:
+      # Script path for the OpenProject MCP integration
+      - /home/hashimoto/NixOS/Scripts/openproject_mcp.py
+    env:
+      # Dedicated LoadBalancer IP for the OpenProject K3s instance
+      OPENPROJECT_URL: "http://192.168.50.254"
+      # Direct NodePort fallback if LoadBalancer is temporarily unassigned
+      OPENPROJECT_FALLBACK_URL: "http://192.168.50.92:30094"
+      # API key for OpenProject programmatic work package operations
+      OPENPROJECT_API_KEY: "opapi-119e6e0be2283bedab928b0ce687e73b0113f3db8e477f8a8c57fb7a2ec186bc"
+    description: "OpenProject Enterprise Agile Suite MCP server"
+
+  # ── Universal Reminders & Task Hub MCP Server ────────────────────
+  # Synchronizes tasks across Apple Reminders, Vikunja, and Taskwarrior
+  reminders-tasks-hub:
+    # Python runtime running the unified task hub MCP server
+    command: python3
+    args:
+      # Script path for the reminders and task management bridge
+      - /home/hashimoto/NixOS/Scripts/reminders_task_mcp.py
+    env:
+      # K3s NodePort URL for the Vikunja task management service
+      VIKUNJA_API_URL: "http://192.168.50.92:30096"
+      # Service account username for automated Vikunja synchronization
+      VIKUNJA_USER: "hermes_agent"
+      # Service account credentials for Vikunja API access
+      VIKUNJA_PASS: "HermesFleetPassword2026!"
+    description: "Universal Reminders & Task Lists MCP Server"
+
+  # ── Proton Mail & Calendar MCP Server ────────────────────────────
+  # Enables Hermes to inspect Gluon SQLite database, ICS calendars, and mail digests
+  proton-mail-calendar:
+    # Python runtime running the Proton Mail & Calendar SQLite adapter
+    command: python3
+    args:
+      # Script path for the local Proton Mail and Calendar bridge
+      - /home/hashimoto/NixOS/Scripts/proton_mail_calendar_mcp.py
+    description: "Proton Mail & Calendar MCP server"
+
+  # ── Google Workspace MCP Server ──────────────────────────────────
+  # Provides Gmail message search and Google Calendar event scheduling
+  google-workspace:
+    # Python binary containing Google API client libraries
+    command: python3
+    args:
+      # Script path for Google Workspace Gmail and Calendar integration
+      - /home/hashimoto/NixOS/Scripts/google_workspace_mcp.py
+    description: "Google Workspace Gmail and Calendar MCP server"
+
+  # ── Job Finder & Career Intelligence MCP Server ──────────────────
+  # Aggregates job opportunities from LinkedIn, Indeed, and HackerNews
+  job-finder:
+    # Python binary with scraping and API dependencies
+    command: python3
+    args:
+      # Script path for job scraping and alignment intelligence
+      - /home/hashimoto/NixOS/Scripts/job_finder_mcp.py
+    description: "Universal Job Finder & Career Intelligence MCP server"
+
+  # ── TrueNAS Scale Storage Core MCP Server ────────────────────────
+  # Exposes ZFS pools, datasets, NFS/SMB shares, and storage health telemetry
+  truenas-storage-hub:
+    # Python executable for running the TrueNAS API client
+    command: python3
+    args:
+      # Script path for the TrueNAS management adapter
+      - /home/hashimoto/NixOS/Scripts/truenas_mcp.py
+    env:
+      # Direct IP address of the TrueNAS Scale storage node
+      TRUENAS_URL: "http://192.168.50.40"
+      # API authentication key for TrueNAS Scale operations
+      TRUENAS_API_KEY: "${TRUENAS_API_KEY:-hermes-truenas-api-key}"
+    description: "TrueNAS Scale Storage Core MCP server"
+
+  # ── Universal Multi-OS Automation MCP Server ─────────────────────
+  # Provides cross-platform automation across macOS AppleScript, Linux systemd, and Windows PowerShell
+  os-automation:
+    # Python executable for executing host automation tasks
+    command: python3
+    args:
+      # Script path for multi-OS command execution and process isolation
+      - /home/hashimoto/NixOS/Scripts/os_automation.py
+    description: "Universal Multi-OS Automation MCP server"
+
+  # ── Proton Mail IMAP & SMTP Email Servers (Disabled pending package availability) ─
+  # email-imap:
+  #   command: uvx
+  #   args: [mcp-server-imap]
+  # email-smtp:
+  #   command: uvx
+  #   args: [mcp-server-smtp]
+
+  # ── Kubernetes K3s Administration (Disabled: @modelcontextprotocol/server-kubernetes not on npm)
+  # kubernetes-k3s:
+  #   command: npx
+  #   args: [-y, "@modelcontextprotocol/server-kubernetes"]
+
+  # ── Prometheus Telemetry (Disabled: mcp-server-prometheus not on npm) ──────────
+  # prometheus-metrics:
+  #   command: npx
+  #   args: [-y, mcp-server-prometheus]
+
+  # ── Grafana Observability (Disabled: mcp-server-grafana not on npm) ────────────
+  # grafana-observability:
+  #   command: npx
+  #   args: [-y, mcp-server-grafana]
+
+  # ── PostgreSQL Cluster Database Inspection MCP Server ────────────
+  # Enables direct SQL query inspection across cluster PostgreSQL databases (Dify DB, OpenProject DB, Paperless DB)
+  postgres-databases:
+    command: npx
+    args:
+      - -y
+      - "@modelcontextprotocol/server-postgres"
+      - "postgresql://dify:hermes-dify-pg-pass@192.168.50.92:30432/dify"
+    description: "PostgreSQL cluster database inspection MCP server"
+
+  # ── Local Repository Git Version Control (Disabled: @modelcontextprotocol/server-git not on npm)
+  # git-version-control:
+  #   command: npx
+  #   args: [-y, "@modelcontextprotocol/server-git", "/Users/hashimoto/GitHub/NixOS"]
+
+  # ── Cybersecurity Notes & Knowledge Base (Disabled: binary pending build) ─────
+  # knowledge-base:
+  #   command: mcp-server-knowledge-base
+  #   args: []
+  #   description: "Cybersecurity notes, NSCC curriculum, and offline knowledge base MCP server"
+
+known_plugin_toolsets:
+  cli:
+    - a2a
+
+    - diff_review
+    - homeassistant
+    - lib_docs
+    - plan-mode
+  a2a:
+    - a2a
+    - diff_review
+    - lib_docs
+    - plan-mode
+  telegram:
+    - a2a
+    - diff_review
+    - homeassistant
+    - lib_docs
+    - plan-mode
+  acp:
+    - homeassistant
+  webhook:
+    - homeassistant
+toolsets:
+  enabled:
+    - system_execution
+    - terminal_shell
+    - mac_os
+    - homebrew
+    - launchd
+    - applescript
+    - nixos_systemd
+    - nix_building
+    - nix_flake_eval
+    - agenix_secrets
+    - wsl_interop
+    - windows_powershell
+    - win32_wmi
+    - file_system
+    - git_version_control
+    - docker_podman
+    - k8s_cluster
+    - mcp_servers
+    - memory_nexus
+    - searxng_search
+    - obsidian_vault
+    - spotify
+
+plugins:
+  enabled:
+    - advanced-delegation
+    - copilot-provider
+    - diff-review
+    - discord-platform
+    - email-platform
+    - gemini-provider
+    - gh-ref
+    - homeassistant
+    - homeassistant-platform
+    - lib-docs
+    - ntfy-platform
+    - nvidia-provider
+    - osv-ref
+    - pep-ref
+    - pixelwatch
+    - plan-mode
+    - platforms/telegram
+    - rfc-ref
+    - security-guidance
+    - sms-platform
+    - telegram-platform
+    - wiki-ref
+  disabled:
+    - doc-markdown
+    - vaultknox
+gateway:
+  multiplex_profiles: true
+  platforms:
+    a2a:
+      enabled: true
+      extra:
+        port: 9900
+        host: "0.0.0.0"
+
+# ==============================================================================
+# Agent2Agent (A2A v1.0) Open Protocol Specification & Discovery Configuration
+# Reference: https://hermes-agent.nousresearch.com/docs/user-guide/messaging/a2a
+# ==============================================================================
+a2a:
+  enabled: true
+  port: 9900
+  agent_card:
+    name: "HermesFleet-Master"
+    description: "Sovereign fleet orchestrator for NixOS declarative infrastructure, AI research, cybersecurity, lifelong Socratic learning, and personal mastery"
+    url: "http://127.0.0.1:9900"
+    version: "1.0.0"
+    documentation_url: "https://hermes-agent.nousresearch.com/docs/user-guide/messaging/a2a"
+    capabilities:
+      - "nixos-infrastructure"
+      - "cybersecurity-pentesting"
+      - "curriculum-socratic-learning"
+      - "multimodal-media"
+      - "blockchain-smart-contracts"
+      - "personal-biometrics-coaching"
+      - "home-automation"
+    skills:
+      - "nixos-operations"
+      - "academic-university-protocol"
+      - "adhd-planner-journal"
+      - "crypto-trading"
+      - "deeptutor-learning-operations"
+      - "artemis-learning-operations"
+      - "openproject-operations"
+      - "wazuh-fleet-operations"
+      - "activitywatch-hermes-analytics"
+
+# Pre-configured A2A peer agents across the sovereign fleet mesh
+a2a_agents:
+  proxmox_guardian:
+    url: "http://192.168.50.92:9900"
+    timeout: 30
+    trust_level: 3
+    capabilities:
+      - "pve-management"
+      - "k3s-cluster-administration"
+      - "gpu-inference-routing"
+      - "infrastructure-surveillance"
+    description: "Autonomous HermesAgent Node Guardian on Proxmox VE / CT 109 control plane"
+
+  thinkpad_guardian:
+    url: "http://192.168.50.60:9900"
+    timeout: 30
+    trust_level: 3
+    capabilities:
+      - "nixos-workstation-builds"
+      - "offline-cuda-inference"
+      - "debian-security-labs"
+      - "development-sprints"
+    description: "Autonomous HermesAgent Workstation Guardian on Lenovo ThinkPad P50"
+
+  steamdeck_guardian:
+    url: "http://192.168.50.15:9900"
+    timeout: 30
+    trust_level: 2
+    capabilities:
+      - "vulkan-compute"
+      - "portable-telemetry"
+      - "emudeck-sync"
+    description: "Autonomous HermesAgent Handheld Guardian on Steam Deck OLED"
+
+  openclaw_agent:
+    url: "http://192.168.50.254:9900"
+    timeout: 30
+    trust_level: 2
+    capabilities:
+      - "autonomous-coding"
+      - "agentic-research"
+      - "curriculum-crawling"
+    description: "Specialized OpenClaw Agent VM for autonomous engineering and research"
+_left_core_installed:
+  - homeassistant
+  - langfuse
+  - spotify
+display:
+  message_reactions: true
+telemetry:
+  shared_metrics:
+    enabled: false
+    send: false
+    offer_version: 2
+sessions:
+  auto_prune: true
+_config_version: 52
+web:
+  backend: exa
+  search_backend: exa
+  extract_backend: parallel
+  extract_char_limit: 15000
+  keyless_fallback: true
+  keyless_rescue: true
+  cache_enabled: true
+  cache_ttl_minutes: 30
+browser:
+  backend: local
+  engine: auto
+  inactivity_timeout: 180
+  command_timeout: 45
+  snapshot_threshold: 20000
+  allow_private_urls: true
+  auto_local_for_private_urls: true
+  headed: false
+  record_sessions: false
+  use_real_profile: false
+update:
+  installs: {}
+network:
+  force_ipv4: true
+delegation:
+  backend: model_map
+  reasoning_effort: medium
+  backends:
+    model_map:
+      default: fast
+      options:
+        - name: fast
+          description: "High-speed agentic reasoning, tool calling, and quick file edits via Nemotron-3-Nano"
+          provider: proxmox-headless-lxc-lan
+          model: nemotron-3-nano:4b
+        - name: deep
+          description: "Complex chain-of-thought architectural audits and deep synthesis via Ornith"
+          provider: proxmox-headless-lxc-lan
+          model: ornith-1.5:9b
+        - name: coding
+          description: "Syntax refactoring, AST transformations, and Nix/Python coding via Qwen Coder"
+          provider: proxmox-headless-lxc-lan
+          model: qwen2.5-coder:7b
+        - name: security
+          description: "Offensive cybersecurity, exploit analysis, and HTB lab audits via Foundation-Sec"
+          provider: proxmox-headless-lxc-lan
+          model: huihui_ai/foundation-sec-abliterated:8b
+        - name: gemini
+          description: "Google Gemini multimodal cloud reasoning with wide context and research capability"
+          provider: gemini
+          model: gemini-2.5-flash
+    profile_routes:
+      profiles:
+        - name: botany
+          description: "Plant care, soil and sensor telemetry, botanical research, and agricultural scheduling"
+          provider: proxmox-headless-lxc-lan
+          model: qwen3.5:9b
+          node: "Proxmox Headless LXC 113 (RTX 3060 Ti)"
+        - name: business-management
+          description: "Executive company management, corporate structure, business planning, and market strategy"
+          provider: gemini
+          model: gemini-2.5-flash
+          node: "Google Cloud Gemini (Native AI Studio)"
+        - name: career-strategist
+          description: "Agile career roadmapping, technical CV optimization, interview preparation, and talent positioning"
+          provider: gemini
+          model: gemini-2.5-flash
+          node: "Google Cloud Gemini (Native AI Studio)"
+        - name: creative-writing
+          description: "Narrative structure, fiction composition, world-building, and prose styling"
+          provider: gemini
+          model: gemini-2.5-flash
+          node: "Google Cloud Gemini (Native AI Studio)"
+        - name: crypto-trading
+          description: "Daily crypto chart analysis, OctoBot management, technical analysis, and position risk modeling"
+          provider: proxmox-headless-lxc-lan
+          model: qwen3.5:9b
+          node: "Proxmox Headless LXC 113 (RTX 3060 Ti)"
+        - name: cyber
+          description: "Comprehensive cybersecurity, penetration testing, threat modeling, and defensive architecture"
+          provider: proxmox-headless-lxc-lan
+          model: qwen2.5-coder:7b
+          node: "Proxmox Headless LXC 113 (RTX 3060 Ti)"
+        - name: cyber-cracking
+          description: "Password hash analysis, Hashcat and Mimikatz offline cracking, and credential recovery"
+          provider: proxmox-headless-lxc-lan
+          model: huihui_ai/foundation-sec-abliterated:8b
+          node: "Proxmox Headless LXC 113 (RTX 3060 Ti)"
+        - name: cyber-enum
+          description: "Network enumeration, Nmap port scanning, banner grabbing, and DNS/SMB service mapping"
+          provider: proxmox-headless-lxc-lan
+          model: qwen2.5-coder:7b
+          node: "Proxmox Headless LXC 113 (RTX 3060 Ti)"
+        - name: cyber-exploit
+          description: "Active vulnerability exploitation, Metasploit, payload drafting, and proof-of-concept testing"
+          provider: proxmox-headless-lxc-lan
+          model: huihui_ai/foundation-sec-abliterated:8b
+          node: "Proxmox Headless LXC 113 (RTX 3060 Ti)"
+        - name: cyber-forensics
+          description: "Digital forensics, memory analysis with Volatility, disk image triage, and incident response"
+          provider: proxmox-headless-lxc-lan
+          model: qwen2.5-coder:7b
+          node: "Proxmox Headless LXC 113 (RTX 3060 Ti)"
+        - name: cyber-post-exploit
+          description: "Post-exploitation, privilege escalation, Windows/Linux token manipulation, and lateral movement"
+          provider: proxmox-headless-lxc-lan
+          model: huihui_ai/foundation-sec-abliterated:8b
+          node: "Proxmox Headless LXC 113 (RTX 3060 Ti)"
+        - name: cyber-recon
+          description: "OSINT, footprinting, theHarvester, Shodan, and attack surface discovery"
+          provider: proxmox-headless-lxc-lan
+          model: qwen2.5-coder:7b
+          node: "Proxmox Headless LXC 113 (RTX 3060 Ti)"
+        - name: cyber-vuln
+          description: "Vulnerability assessment, CVE correlation, OpenVAS scanning, and patch evaluation"
+          provider: proxmox-headless-lxc-lan
+          model: qwen2.5-coder:7b
+          node: "Proxmox Headless LXC 113 (RTX 3060 Ti)"
+        - name: default
+          description: "Core general-purpose Hermes assistant and autonomous system orchestrator"
+          provider: proxmox-headless-lxc-lan
+          model: qwen3.5:9b
+          node: "Proxmox Headless LXC 113 (RTX 3060 Ti)"
+        - name: drumming-instructor
+          description: "Percussion pedagogy, drum rudiments, meter subdivisions, and Ableton Push 2 finger drumming"
+          provider: proxmox-headless-lxc-lan
+          model: qwen3.5:9b
+          node: "Proxmox Headless LXC 113 (RTX 3060 Ti)"
+        - name: eth
+          description: "Ethereum smart contract engineering, Solidity/Foundry testing, EVM gas optimization, and protocol architecture"
+          provider: proxmox-headless-lxc-lan
+          model: qwen2.5-coder:7b
+          node: "Proxmox Headless LXC 113 (RTX 3060 Ti)"
+        - name: financial-accountant
+          description: "Personal financial accounting, envelope budgeting, tax optimization, and Ledger/Beancount books"
+          provider: proxmox-headless-lxc-lan
+          model: qwen3.5:9b
+          node: "Proxmox Headless LXC 113 (RTX 3060 Ti)"
+        - name: hal9000-guardian
+          description: "Sovereign system security guardian, uncompromising root integrity monitor, and fail-safe sentinel"
+          provider: proxmox-headless-lxc-lan
+          model: qwen3.5:9b
+          node: "Proxmox Headless LXC 113 (RTX 3060 Ti)"
+        - name: hardware
+          description: "Bare-metal hardware diagnostics, IPMI, thermals, motherboard firmware, and storage controller audits"
+          provider: proxmox-headless-lxc-lan
+          model: qwen3.5:9b
+          node: "Proxmox Headless LXC 113 (RTX 3060 Ti)"
+        - name: hermes-master
+          description: "Master cluster coordinator, cross-profile conductor, and multi-agent task delegator"
+          provider: proxmox-headless-lxc-lan
+          model: qwen3.5:9b
+          node: "Proxmox Headless LXC 113 (RTX 3060 Ti)"
+        - name: iac
+          description: "Infrastructure as Code, Terraform, Terranix, Ansible automation, and declarative cloud resources"
+          provider: proxmox-headless-lxc-lan
+          model: qwen2.5-coder:7b
+          node: "Proxmox Headless LXC 113 (RTX 3060 Ti)"
+        - name: k8s
+          description: "Kubernetes K3s cluster administration, Helm charts, pod lifecycle, MetalLB, and container networking"
+          provider: proxmox-headless-lxc-lan
+          model: qwen2.5-coder:7b
+          node: "Proxmox Headless LXC 113 (RTX 3060 Ti)"
+        - name: kanban_manager
+          description: "Agile Kanban board prioritization, sprint planning, backlog grooming, and WIP limit enforcement"
+          provider: proxmox-headless-lxc-lan
+          model: qwen3.5:9b
+          node: "Proxmox Headless LXC 113 (RTX 3060 Ti)"
+        - name: kotlin-multiplatform
+          description: "Android & Kotlin Multiplatform development, Compose UI, and cross-platform mobile apps"
+          provider: proxmox-headless-lxc-lan
+          model: qwen2.5-coder:7b
+          node: "Proxmox Headless LXC 113 (RTX 3060 Ti)"
+        - name: lab_designer
+          description: "Cyber range lab architecture, virtual network topology design, and CTF challenge construction"
+          provider: gemini
+          model: gemini-2.5-flash
+          node: "Google Cloud Gemini (Native AI Studio)"
+        - name: lifeos
+          description: "Personal operating system, daily habits, wellness tracking, routine optimization, and ADHD scaffolding"
+          provider: proxmox-headless-lxc-lan
+          model: qwen3.5:9b
+          node: "Proxmox Headless LXC 113 (RTX 3060 Ti)"
+        - name: lifeos-hill-climber
+          description: "Iterative personal goal progression, micro-habit compounding, and productivity optimization"
+          provider: proxmox-headless-lxc-lan
+          model: qwen3.5:9b
+          node: "Proxmox Headless LXC 113 (RTX 3060 Ti)"
+        - name: lifeos-sovereign-health
+          description: "Biometric telemetry analysis, sleep/recovery correlation, and health metric tracking"
+          provider: proxmox-headless-lxc-lan
+          model: qwen3.5:9b
+          node: "Proxmox Headless LXC 113 (RTX 3060 Ti)"
+        - name: market-analyst
+          description: "Macroeconomic analysis, equity markets, commodities, and quantitative trend forecasting"
+          provider: gemini
+          model: gemini-2.5-flash
+          node: "Google Cloud Gemini (Native AI Studio)"
+        - name: mindos
+          description: "Cognitive scaffolding, mental models, meta-learning frameworks, and thought organization"
+          provider: proxmox-headless-lxc-lan
+          model: qwen3.5:9b
+          node: "Proxmox Headless LXC 113 (RTX 3060 Ti)"
+        - name: mindos-feynman-tutor
+          description: "Socratic Feynman technique educator, deep conceptual deconstruction, and first-principles teaching"
+          provider: gemini
+          model: gemini-2.5-flash
+          node: "Google Cloud Gemini (Native AI Studio)"
+        - name: mindos-spaced-repetition
+          description: "Anki flashcard design, optimal review intervals, and long-term memory consolidation"
+          provider: proxmox-headless-lxc-lan
+          model: qwen3.5:9b
+          node: "Proxmox Headless LXC 113 (RTX 3060 Ti)"
+        - name: music-production
+          description: "Digital audio workstations, synthesizer sound design, mixing, mastering, and audio engineering"
+          provider: proxmox-headless-lxc-lan
+          model: qwen3.5:9b
+          node: "Proxmox Headless LXC 113 (RTX 3060 Ti)"
+        - name: nixos
+          description: "Declarative NixOS system architecture, Flake management, Nixpkgs packaging, and system generation auditing"
+          provider: proxmox-headless-lxc-lan
+          model: qwen2.5-coder:7b
+          node: "Proxmox Headless LXC 113 (RTX 3060 Ti)"
+        - name: podcasting
+          description: "Dual-host educational podcast scriptwriting, Socratic dialogue synthesis, and audio broadcast mastering"
+          provider: proxmox-headless-lxc-lan
+          model: qwen3.5:9b
+          node: "Proxmox Headless LXC 113 (RTX 3060 Ti)"
+        - name: productivity-agile
+          description: "Scrum/Kanban workflows, Pomodoro work sprint pacing, and OpenProject task management"
+          provider: proxmox-headless-lxc-lan
+          model: qwen3.5:9b
+          node: "Proxmox Headless LXC 113 (RTX 3060 Ti)"
+        - name: psychology
+          description: "Cognitive psychology, emotional regulation, habit formation mechanisms, and reflective journaling"
+          provider: gemini
+          model: gemini-2.5-flash
+          node: "Google Cloud Gemini (Native AI Studio)"
+        - name: python-ai
+          description: "Python engineering, PyTorch, LangChain, MCP server development, and agentic workflows"
+          provider: proxmox-headless-lxc-lan
+          model: qwen2.5-coder:7b
+          node: "Proxmox Headless LXC 113 (RTX 3060 Ti)"
+        - name: qa_reviewer
+          description: "Code review, diff inspection, static analysis, unit test coverage, and documentation verification"
+          provider: proxmox-headless-lxc-lan
+          model: qwen2.5-coder:7b
+          node: "Proxmox Headless LXC 113 (RTX 3060 Ti)"
+        - name: rust
+          description: "Memory-safe systems programming in Rust, Cargo tooling, concurrency, and performance profiling"
+          provider: proxmox-headless-lxc-lan
+          model: qwen2.5-coder:7b
+          node: "Proxmox Headless LXC 113 (RTX 3060 Ti)"
+        - name: taurus-guardian
+          description: "Anchored Taurus natal guardian, empathetic LifeOS companion, and grounded psychological stabilizer"
+          provider: proxmox-headless-lxc-lan
+          model: qwen3.5:9b
+          node: "Proxmox Headless LXC 113 (RTX 3060 Ti)"
+        - name: theory_architect
+          description: "Computer science theory, algorithms, formal methods, and master curriculum syllabus design"
+          provider: gemini
+          model: gemini-2.5-flash
+          node: "Google Cloud Gemini (Native AI Studio)"
+        - name: video-production
+          description: "Video editing, storyboard composition, FFmpeg scripting, and visual content pipelines"
+          provider: proxmox-headless-lxc-lan
+          model: qwen3.5:9b
+          node: "Proxmox Headless LXC 113 (RTX 3060 Ti)"
+moa:
+  presets:
+    default:
+      enabled: false
+      reference_models:
+        - provider: proxmox-headless-lxc-lan
+          model: nemotron-3-nano:4b
+          enabled: true
+        - provider: proxmox-headless-lxc-lan
+          model: ornith-1.5:9b
+          enabled: true
+      degraded_reference_policy: loud
+      fanout: user_turn
+  reference_models:
+    - provider: proxmox-headless-lxc-lan
+      model: nemotron-3-nano:4b
+      enabled: true
+    - provider: proxmox-headless-lxc-lan
+      model: ornith-1.5:9b
+      enabled: true
+  aggregator:
+    provider: proxmox-headless-lxc-lan
+    model: ornith-1.5:9b
+  degraded_reference_policy: loud
+  fanout: user_turn
+  enabled: false
+dashboard:
+  theme: midnight
+  # Bind dashboard to 0.0.0.0 to allow access from local network and mobile devices
+  host: 0.0.0.0
+  # Dedicated port for the Hermes Agent dashboard web interface
+  port: 9119
+  session_token_auth:
+    # Enforce session token authentication for secure dashboard access
+    enabled: true
+  token_auth:
+    enabled: true
+    token: hermes-sovereign-dashboard-token-2026
+  oauth:
+    client_id: agent:hermes-sovereign-fleet
+    portal_url: https://portal.nousresearch.com
+platform_toolsets:
+  a2a:
+    - a2a
+    - browser
+    - clarify
+    - code_execution
+    - computer_use
+    - connections
+    - cronjob
+    - delegation
+    - diff_review
+    - file
+    - hermes-a2a
+    - image_gen
+    - kanban
+    - lib_docs
+    - memory
+    - plan-mode
+    - session_search
+    - skills
+    - terminal
+    - todo
+    - tts
+    - vision
+    - web
+    - homeassistant
+    - pixelwatch
+  cli:
+    - a2a
+    - browser
+    - clarify
+    - code_execution
+    - computer_use
+    - connections
+    - cronjob
+    - delegation
+    - diff_review
+    - file
+    - image_gen
+    - kanban
+    - lib_docs
+    - memory
+    - plan-mode
+    - session_search
+    - skills
+    - terminal
+    - todo
+    - tts
+    - vision
+    - web
+    - homeassistant
+    - pixelwatch
+  telegram:
+    - a2a
+    - browser
+    - clarify
+    - code_execution
+    - computer_use
+    - connections
+    - cronjob
+    - delegation
+    - diff_review
+    - file
+    - image_gen
+    - kanban
+    - lib_docs
+    - memory
+    - plan-mode
+    - session_search
+    - skills
+    - terminal
+    - todo
+    - tts
+    - vision
+    - web
+    - homeassistant
+    - pixelwatch
+known_builtin_toolsets:
+  a2a:
+    - browser
+    - clarify
+    - code_execution
+    - computer_use
+    - connections
+    - context_engine
+    - cronjob
+    - delegation
+    - discord
+    - discord_admin
+    - file
+    - image_gen
+    - kanban
+    - memory
+    - session_search
+    - skills
+    - stt
+    - terminal
+    - todo
+    - tts
+    - video
+    - video_gen
+    - vision
+    - web
+    - x_search
+    - yuanbao
+  cli:
+    - browser
+    - clarify
+    - code_execution
+    - computer_use
+    - connections
+    - context_engine
+    - cronjob
+    - delegation
+    - discord
+    - discord_admin
+    - file
+    - image_gen
+    - kanban
+    - memory
+    - session_search
+    - skills
+    - stt
+    - terminal
+    - todo
+    - tts
+    - video
+    - video_gen
+    - vision
+    - web
+    - x_search
+    - yuanbao
+  telegram:
+    - browser
+    - clarify
+    - code_execution
+    - computer_use
+    - connections
+    - context_engine
+    - cronjob
+    - delegation
+    - discord
+    - discord_admin
+    - file
+    - image_gen
+    - kanban
+    - memory
+    - session_search
+    - skills
+    - stt
+    - terminal
+    - todo
+    - tts
+    - video
+    - video_gen
+    - vision
+    - web
+    - x_search
+    - yuanbao
+approvals:
+  destructive_slash_confirm: false
+platforms:
+  telegram:
+    enabled: true
+    home_channel:
+      platform: telegram
+      chat_id: '1640684359'
+      name: Mohammad Al Jokhadar
+      user_id: '1640684359'
+_left_core_scoped:
+  - homeassistant

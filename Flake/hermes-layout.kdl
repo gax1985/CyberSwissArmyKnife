@@ -1,0 +1,60 @@
+// hermes-layout.kdl
+//
+// ==============================================================================
+// Declarative Zellij Workspace Layout for Jailed Hermes DevShells
+// ==============================================================================
+// Defines the terminal HUD split geometry when running `hermes-workspace`:
+// - Top Tab Bar: Navigation between tabs
+// - Left Pane (60% width): Developer text/code editor (micro, codium, nvim, etc.)
+// - Top-Right Pane (65% height of right column): Sandboxed Jailed HermesAgent
+// - Bottom-Right Pane (35% height of right column): Interactive shell for commands
+// - Bottom Status Bar: Zellij keybindings and session status
+// ==============================================================================
+
+layout {
+    // Template applied to all tabs in this multiplexed session
+    default_tab_template {
+        // Slim borderless top panel rendering active tabs
+        pane size=1 borderless=true {
+            // Built-in Zellij tab-bar plugin
+            plugin location="zellij:tab-bar"
+        }
+        // Placeholder where tab pane contents are injected
+        children
+        // Slim borderless bottom panel rendering keybind hints and mode indicators
+        pane size=2 borderless=true {
+            // Built-in Zellij status-bar plugin
+            plugin location="zellij:status-bar"
+        }
+    }
+
+    // Primary assessment and development tab
+    tab name="🤖 Hermes AI Pair Programmer" focus=true {
+        // Split tab vertically into two main columns (Left: 60%, Right: 40%)
+        pane split_direction="vertical" {
+            // Left Pane (60% width): Primary Developer Code & Markdown Editor
+            pane size="60%" name="📝 Code Editor" {
+                // Command wrapper that resolves the operator's preferred editor
+                // Priority order: $HERMES_EDITOR -> $EDITOR -> micro -> codium -> zed -> nvim -> nano -> hx -> bash
+                args "-c" "if [ -n \"$HERMES_EDITOR\" ] && command -v \"$HERMES_EDITOR\" >/dev/null; then \"$HERMES_EDITOR\" .; elif [ -n \"$EDITOR\" ] && [ \"$EDITOR\" != \"hx\" ] && [ \"$EDITOR\" != \"helix\" ] && command -v \"$EDITOR\" >/dev/null; then \"$EDITOR\" .; elif command -v micro >/dev/null; then micro .; elif command -v codium >/dev/null; then codium .; elif command -v zed >/dev/null; then zed .; elif command -v nvim >/dev/null; then nvim .; elif command -v nano >/dev/null; then nano .; elif command -v hx >/dev/null; then hx .; else bash; fi"
+            }
+            
+            // Right Column (40% width): Split horizontally into Agent HUD and Host Terminal
+            pane size="40%" split_direction="horizontal" {
+                // Top-Right Sub-Pane (65% height): The Sandboxed Jailed HermesAgent process
+                pane size="65%" name="🔒 Jailed Hermes Agent" {
+                    // Invokes the sandboxed jailed-hermes executable
+                    command "jailed-hermes"
+                    // Focus cursor in the AI agent pane upon workspace launch
+                    focus true
+                }
+                
+                // Bottom-Right Sub-Pane (35% height): Unsandboxed Host Shell for executing tested commands
+                pane size="35%" name="⚡ Terminal & Playbooks" {
+                    // Interactive bash shell for running nmap, just, or viewing output logs
+                    command "bash"
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,32 @@
+# Troubleshooting & Root-Cause Log
+
+This log captures major engineering issues encountered while integrating HermesAgents, NixOS/`nix-darwin`, K3s, and desktop tooling, along with their root causes and verified resolutions.
+
+---
+
+## 1. AI Inference, Routing & Agent Runtime
+
+| Issue                                                                   | Component                          | Root Cause                                                                                                              | Resolution & Status                                                                                                                   |
+| :---------------------------------------------------------------------- | :--------------------------------- | :---------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------ |
+| **VRAM Overflow & 900s Timeouts** (speed dropped from 60+ to 1–2 tok/s) | Primary GPU Node (8GB VRAM)        | `qwen3.5:9b` (7.66 GB) + 65k context spilled ~1.5–2 GB KV cache over PCIe into host RAM                                 | Standardized on `qwen2.5-coder:7b`, `OLLAMA_NUM_CTX="32768"`, `OLLAMA_KV_CACHE_TYPE="q8_0"`, `OLLAMA_NUM_PARALLEL="1"` (**Resolved**) |
+| **15–30s Model-Swapping Hangs**                                         | Primary GPU Node / Hermes Gateway  | Auxiliary tasks (`title_generation`, `compression`) used a different model than primary chat, thrashing single-GPU VRAM | Unified all auxiliary/sub-agent model keys to `qwen2.5-coder:7b` with `reasoning_effort: none` (**Resolved**)                         |
+| **Workstation CUDA OOM Crashes**                                        | Linux Workstation (2GB VRAM)       | Models >1.8 GB exceeded the 2048 MB VRAM ceiling                                                                        | Restricted local GPU inference to `qwen2.5-coder:1.5b` / `granite3.1:2b`; routed 7B+ to Primary GPU Node (**Resolved**)               |
+| **macOS Memory Pressure & Throttling**                                  | macOS Client (8GB Unified RAM)     | 7B+ models starved macOS (~4.5 GB Metal headroom)                                                                       | Capped local models to `0.8B`–`3B` SLMs (**Resolved**)                                                                                |
+| **Telegram Bot `409 Conflict` Loop**                                    | Multi-Node Gateways                | Multiple hosts ran polling daemons concurrently with the same bot token                                                 | Centralized Telegram polling strictly on a single gateway node (**Resolved**)                                                         |
+| **Hardcoded macOS Paths on Linux**                                      | Linux Workstation / Plugins        | Shared `config.yaml` contained `/Users/<user>` paths on Linux hosts                                                     | Replaced with OS-appropriate paths and pure-Nix regex rewriting in `HermesDesktop.nix` (**Resolved**)                                 |
+| **macOS Watcher CPU Loop**                                              | macOS Client                       | Unhandled `PermissionError` in protected directories restarted watcher continuously                                     | Added `try...except PermissionError`, persistent hash cache, and Full Disk Access (**Resolved**)                                      |
+| **Empty Remote Kanban Boards**                                          | Orchestrator Node (`:9119/kanban`) | Tasks were seeded only in a workstation's local SQLite DB                                                               | Synced boards via REST API instead of sharing raw SQLite files (**Resolved**)                                                         |
+| **Prebuilt Binary ELF Linker Failure**                                  | NixOS Workstation                  | Prebuilt binary expected FHS `/lib64/ld-linux-x86-64.so.2`                                                              | Patched interpreter and RPATH with `patchelf` (`libXi`, `libX11`, `glibc`) (**Resolved**)                                             |
+
+---
+
+## 2. Nix Flake, K3s & Desktop Environment Fixes
+
+| Issue                                     | Component                       | Root Cause                                                | Resolution & Status                                                                        |
+| :---------------------------------------- | :------------------------------ | :-------------------------------------------------------- | :----------------------------------------------------------------------------------------- |
+| **Remote Gateway Hardcoded to Localhost** | Desktop Status Extension        | Upstream extension hardcoded `127.0.0.1`                  | Patched extension config to support a configurable remote orchestrator host (**Resolved**) |
+| **Desktop Shortcut Collision**            | GNOME / Mutter                  | `<Super>space` conflicted with input-source switching     | Remapped input switching to `<Control>space` declaratively via `dconf2nix` (**Resolved**)  |
+| **Wayland Hybrid GPU Artifacts**          | Linux Workstation (Optimus GPU) | Chromium GPU compositor conflicted with hybrid graphics   | Added `--disable-gpu-compositing` and `--disable-gpu-rasterization` flags (**Resolved**)   |
+| **K3s Worker Flag Crash**                 | K3s Agent Nodes                 | `--tls-san` crashed K3s when running in `agent` mode      | Guarded `--tls-san` behind `role == "server"` in the NixOS K3s module (**Resolved**)       |
+| **K3s Premature Pod Eviction**            | K3s Cluster / Kubelet           | Default eviction thresholds triggered early on large SSDs | Set `eviction-hard=imagefs.available<1%,nodefs.available<1%` (**Resolved**)                |
+| **Upstream Flake Input HTTP 404**         | Multi-Host Flake                | An external third-party flake input went offline          | Removed/disabled the broken upstream reference across host configs (**Resolved**)          |

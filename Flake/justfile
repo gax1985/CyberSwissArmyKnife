@@ -1,0 +1,283 @@
+# Flake/justfile
+#
+# ==============================================================================
+# Sovereign Pentest Fleet & HermesAgent Colleague Evaluation Suite: Unified Justfile
+# ==============================================================================
+# This Justfile provides a single command-line interface for the entire multi-OS,
+# multi-cloud, and multi-format penetration testing fleet.
+#
+# Supported Operational Environments:
+# 1. Native NixOS (ThinkPad P50 baremetal, Proxmox VE KVM, Live ISO, Appliances)
+# 2. Generic Linux (Ubuntu, Debian, Fedora, Arch Linux via standalone Nix store)
+# 3. macOS (Apple Silicon M1/M2/M3/M4 & Intel via nix-darwin)
+# 4. Windows 10/11 (via NixOS-WSL2 and Windows Terminal)
+# 5. Kubernetes (K3s, MicroK8s, Minikube, or Baremetal clusters via PTES pods)
+# ==============================================================================
+
+# Default recipe: Displays a human-readable table of all available operations
+default:
+    @just --list
+
+# ==============================================================================
+# SECTION 1: EPHEMERAL JAILED HERMES DEVELOPER SHELLS (PTES STAGES 0-6)
+# ==============================================================================
+# These recipes instantiate hermetic, disposable development environments inside
+# isolated Linux namespaces (Bubblewrap on Linux/WSL) or POSIX wrappers (macOS).
+# Host libraries and system binaries are never modified or contaminated.
+
+# Launch an arbitrary sandboxed developer shell by stage name (default: "default")
+# Usage: just dev <stage> (options: default, recon, enum, vuln, exploit, post-exploit, forensics, blue-team, purple-team, osint)
+dev stage="default":
+    nix develop .#{{stage}}
+
+# PTES Stage 1: Passive Reconnaissance & Open Source Intelligence (OSINT)
+# Packages: dnsutils (dig/nslookup), whois, curlie, jq, rage, curl
+recon:
+    nix develop .#recon
+
+# PTES Stage 2: Active Network Scanning, Port Probing & Service Enumeration
+# Packages: nmap, socat, netcat-gnu, tcpdump, curlie, jq
+enum:
+    nix develop .#enum
+
+# PTES Stage 3: Vulnerability Assessment, CVE Triage & OpenVAS/GVM Integration
+# Packages: python3, python-gvm, gvm-tools, curl, jq
+vuln:
+    nix develop .#vuln
+
+# PTES Stage 4: Controlled Exploitation, PoC Prototyping & Payload Staging
+# Packages: python3, pwntools, socat, openssl, curlie
+exploit:
+    nix develop .#exploit
+
+# PTES Stage 5: Post-Exploitation, Privilege Escalation & Lateral Mapping
+# Packages: python3, rage, ssss, openssl, socat, jq
+post-exploit:
+    nix develop .#post-exploit
+
+# PTES Stage 6: Digital Forensics & ISO/IEC 27037 Dual-Custody Evidence Vault
+# Packages: rage (Age), ssss (Shamir Secret Sharing), openssl (AES-GCM), tpm2-tools
+forensics:
+    nix develop .#forensics
+
+# Defensive Blue Team: Host Auditing, Network Telemetry & Log Analysis
+# Packages: btop, ripgrep, jq, tcpdump, curlie
+blue-team:
+    nix develop .#blue-team
+
+# Purple Team: Adversary Emulation & Collaborative Detection Engineering
+# Packages: nmap, python3, socat, btop, ripgrep, jq
+purple-team:
+    nix develop .#purple-team
+
+# Cyber OSINT: Deep Public Web Footprinting & Entity Correlation
+# Packages: dnsutils, whois, curl, curlie, jq, ripgrep
+osint:
+    nix develop .#osint
+
+# ==============================================================================
+# SECTION 2: JAILED HERMES AGENT & WORKSPACE MULTIPLEXER (ZELLIJ HUD)
+# ==============================================================================
+# Directly invokes the sandboxed HermesAgent pair programmer inside Bubblewrap
+# without requiring an interactive subshell prompt first.
+
+# Run the sandboxed agent directly inside its Bubblewrap jail for a given stage
+# Usage: just jailed <stage>
+jailed stage="default":
+    nix develop .#{{stage}} --command jailed-hermes
+
+# Launch the multiplexed Zellij 3-pane HUD (Editor + Jailed Agent + Shell)
+# Usage: just workspace <stage>
+workspace stage="default":
+    nix develop .#{{stage}} --command hermes-workspace
+
+# ==============================================================================
+# SECTION 3: INTERACTIVE JUPYTER PLAYBOOKS (NIXOS, LINUX, MACOS, WINDOWS WSL)
+# ==============================================================================
+# Launches JupyterLab or classic Notebook server pre-loaded with the 4 OS playbooks.
+
+# Launch JupyterLab in the Notebooks directory for interactive multi-OS workflows
+lab:
+    nix develop .#default --command jupyter-lab Notebooks/
+
+# Launch classic Jupyter Notebook server in the Notebooks directory
+notebooks:
+    nix develop .#default --command jupyter-notebook Notebooks/
+
+# Open the NixOS Operations Playbook in Jupyter
+notebook-nixos:
+    nix develop .#default --command jupyter-notebook Notebooks/01_NixOS_Operations_Playbook.ipynb
+
+# Open the Generic Linux Operations Playbook in Jupyter
+notebook-linux:
+    nix develop .#default --command jupyter-notebook Notebooks/02_Linux_Generic_Operations_Playbook.ipynb
+
+# Open the macOS Darwin Operations Playbook in Jupyter
+notebook-darwin:
+    nix develop .#default --command jupyter-notebook Notebooks/03_MacOS_Darwin_Playbook.ipynb
+
+# Open the Windows WSL2 Operations Playbook in Jupyter
+notebook-wsl:
+    nix develop .#default --command jupyter-notebook Notebooks/04_Windows_WSL_Operations_Playbook.ipynb
+
+# ==============================================================================
+# SECTION 4: OPERATING SYSTEM SYSTEM BUILDS & ACTIVATIONS
+# ==============================================================================
+# Declarative build recipes for NixOS Bare Metal, Windows WSL, and macOS Darwin.
+
+# Build the standalone NixOS system closure (thinkpad / baremetal / VM)
+build-nixos:
+    nix build .#nixosConfigurations.pentest-colleague.config.system.build.toplevel --max-jobs 2 --fallback
+
+# Switch the active NixOS host to the pentest-colleague configuration immediately
+switch-nixos:
+    sudo nixos-rebuild switch --flake .#pentest-colleague --impure
+
+# Register the pentest-colleague configuration in the bootloader for next reboot
+boot-nixos:
+    sudo nixos-rebuild boot --flake .#pentest-colleague --impure
+
+# Build the NixOS-WSL system closure for Windows 10/11
+build-wsl:
+    nix build .#nixosConfigurations.pentest-wsl.config.system.build.toplevel --max-jobs 2 --fallback
+
+# Switch the running NixOS-WSL instance to the pentest-wsl configuration
+switch-wsl:
+    sudo nixos-rebuild switch --flake .#pentest-wsl --impure
+
+# Build the nix-darwin system closure for macOS (Apple Silicon M1-M4)
+build-darwin:
+    nix build .#darwinConfigurations.pentest-darwin.system
+
+# Switch the macOS host to the pentest-darwin configuration via darwin-rebuild
+switch-darwin:
+    darwin-rebuild switch --flake .#pentest-darwin
+
+# ==============================================================================
+# SECTION 5: MULTI-FORMAT APPLIANCE & VIRTUALIZATION IMAGE GENERATOR
+# ==============================================================================
+# Automatically compiles self-contained appliance formats from configuration.nix.
+
+# Build a Live Bootable Hybrid ISO image (burn to USB or mount in IPMI/vSphere)
+build-iso:
+    nix build .#iso --max-jobs 2 --fallback
+
+# Build a Proxmox VE LXC container appliance archive (tar.xz)
+build-lxc:
+    nix build .#proxmox-lxc --max-jobs 2 --fallback
+
+# Build a lightweight OCI / Docker container image (loadable via docker load)
+build-docker:
+    nix build .#docker --max-jobs 2 --fallback
+
+# Build an Oracle VirtualBox Open Virtualization Appliance (OVA)
+build-vbox:
+    nix build .#virtualbox --max-jobs 2 --fallback
+
+# Build a VMware Workstation / ESXi Virtual Machine Disk (VMDK)
+build-vmware:
+    nix build .#vmware --max-jobs 2 --fallback
+
+# Build a Microsoft Hyper-V Virtual Hard Disk (VHDX)
+build-hyperv:
+    nix build .#hyperv --max-jobs 2 --fallback
+
+# Build a QEMU / KVM Copy-on-Write disk image (QCOW2)
+build-qcow:
+    nix build .#qcow --max-jobs 2 --fallback
+
+# Launch an instant local ephemeral QEMU test VM (runs live in window, no install needed)
+run-vm:
+    nixos-rebuild build-vm --flake .#pentest-colleague
+    ./result/bin/run-pentest-colleague-node-vm
+
+# ==============================================================================
+# SECTION 6: KUBERNETES (K3S / MINIKUBE) SPECIALIZED PTES PODS
+# ==============================================================================
+# Declarative deployment and lifecycle management for the 6 PTES Kubernetes pods.
+
+# Deploy all 6 PTES stage pods, services, PVC, and namespace to Kubernetes
+k8s-apply:
+    kubectl apply -f k8s-pod.yaml
+
+# Inspect all running PTES pods, NodePort services, and volume attachments
+k8s-status:
+    kubectl -n hermes-pentest-fleet get pods,services,pvc -o wide
+
+# Follow live output logs for a specific PTES stage pod (e.g. just k8s-logs stage1-recon)
+# Usage: just k8s-logs <stage-name> (options: stage1-recon, stage2-enum, stage3-vuln, stage4-exploit, stage5-post-exploit, stage6-forensics)
+k8s-logs stage:
+    kubectl -n hermes-pentest-fleet logs deployment/hermes-{{stage}} -f
+
+# Open an interactive Bash shell inside a running PTES stage pod
+# Usage: just k8s-shell <stage-name>
+k8s-shell stage:
+    kubectl -n hermes-pentest-fleet exec -it deployment/hermes-{{stage}} -- bash
+
+# Forward a local port directly to a PTES stage pod service
+# Usage: just k8s-port-forward <stage-name> <local-port> <pod-port>
+k8s-port-forward stage local_port pod_port:
+    kubectl -n hermes-pentest-fleet port-forward service/hermes-{{stage}}-svc {{local_port}}:{{pod_port}}
+
+# Delete all PTES deployments, services, and namespace from Kubernetes
+k8s-delete:
+    kubectl delete -f k8s-pod.yaml
+
+# ==============================================================================
+# SECTION 7: EVIDENCE VAULT & AGENT2AGENT PROTOCOL VERIFICATION
+# ==============================================================================
+# Utilities for testing ISO/IEC 27037 chain-of-custody and agent communication.
+
+# Test plaintext evidence capture with SHA-256 hash (Demo Mode)
+vault-demo:
+    @echo "Creating sample confidential penetration testing artifact..."
+    @echo "CONFIDENTIAL PENTEST PROOF OF CONCEPT $(date)" > /tmp/sample_finding.txt
+    @evidence-vault capture /tmp/sample_finding.txt
+    @rm -f /tmp/sample_finding.txt
+
+# Inspect current evidence artifacts in the Syncthing sync directory
+vault-status:
+    @evidence-vault status
+
+# Seal a digital artifact under Shamir 2-of-2 dual custody (requires operator & client public keys)
+# Usage: just vault-seal <file> <operator_pubkey> <client_pubkey>
+vault-seal file op_pub cl_pub:
+    evidence-vault seal {{file}} {{op_pub}} {{cl_pub}}
+
+# Unseal a dual-locked container in presence of both private keys
+# Usage: just vault-unseal <vault_file> <operator_privkey> <client_privkey> [out_file]
+vault-unseal vault op_priv cl_priv out_file="./restored_evidence":
+    evidence-vault unseal {{vault}} {{op_priv}} {{cl_priv}} {{out_file}}
+
+# Query the Agent2Agent (A2A v1.0) agent card endpoint on port 9900
+a2a-status:
+    @curl -s http://127.0.0.1:9900/.well-known/agent-card.json | jq . || curl -s http://localhost:9900/
+
+# Send an A2A ping probe to port 9900
+a2a-ping:
+    @curl -s -X POST -H "Content-Type: application/json" -d '{"method":"ping","params":{}}' http://127.0.0.1:9900/ | jq .
+
+# ==============================================================================
+# SECTION 8: FLAKE EVALUATION, FORMATTING & HYGIENE
+# ==============================================================================
+# Continuous integration and evaluation tests across all targets.
+
+# Evaluate all configurations (NixOS, WSL, Darwin, DevShells) to verify syntax
+eval-all:
+    @echo "Evaluating NixOS appliance..."
+    nix eval .#nixosConfigurations.pentest-colleague.config.system.build.toplevel.drvPath
+    @echo "Evaluating Windows NixOS-WSL appliance..."
+    nix eval .#nixosConfigurations.pentest-wsl.config.system.build.toplevel.drvPath
+    @echo "Evaluating macOS Darwin appliance..."
+    nix eval .#darwinConfigurations.pentest-darwin.system.drvPath
+    @echo "Evaluating DevShells..."
+    nix eval .#devShells.x86_64-linux.default.drvPath
+    nix eval .#devShells.x86_64-linux.recon.drvPath
+    nix eval .#devShells.x86_64-linux.enum.drvPath
+    nix eval .#devShells.x86_64-linux.forensics.drvPath
+    @echo "✅ All fleet targets evaluated successfully with zero syntax errors!"
+
+# Remove build artifacts and temporary symlinks
+clean:
+    rm -rf result* /tmp/vault_test
+    @echo "🧹 Cleaned local build symlinks and temporary test artifacts."

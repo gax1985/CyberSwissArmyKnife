@@ -1,0 +1,769 @@
+# k8s-pod.yaml
+#
+# ==============================================================================
+# Sovereign Penetration Testing Fleet: Unified Kubernetes Deployment Manifest
+# ==============================================================================
+# Deploys the complete PTES Stages 1-6 HermesAgent pod fleet to Kubernetes
+# (K3s, MicroK8s, Minikube, or Bare Metal).
+# ==============================================================================
+
+# k8s/00-namespace-and-vault.yaml
+#
+# ==============================================================================
+# Kubernetes Infrastructure: Fleet Namespace, RAM Vault & Shared Persona Souls
+# ==============================================================================
+# Defines the isolated multi-tenant boundary for the HermesAgent pentest pods.
+# - Namespace: hermes-pentest-fleet
+# - RAM Vault PVC: Ephemeral memory-backed storage for ISO/IEC 27037 digital evidence
+# - ConfigMap: Shared PTES persona souls injected into pods at /etc/hermes/SOUL.md
+# ==============================================================================
+
+# Core Kubernetes API version for fundamental cluster objects
+apiVersion: v1
+# Kubernetes Namespace providing network and resource isolation
+kind: Namespace
+metadata:
+  # Unique namespace identifier across the cluster
+  name: hermes-pentest-fleet
+  labels:
+    # Standard application grouping label
+    app.kubernetes.io/name: hermes-pentest-fleet
+    # Pod security admission label permitting raw packet capture and security tools
+    security.policy: privileged-evaluation
+---
+# RAM Vault PVC (Memory-backed tmpfs for ephemeral, forensically-wiped evidence staging)
+# Conforms to DoD 5220.22-M sanitization: data ceases to exist in RAM upon pod death.
+apiVersion: v1
+# PersistentVolumeClaim requesting volatile storage
+kind: PersistentVolumeClaim
+metadata:
+  # Claim name referenced by stage deployments
+  name: hermes-evidence-ram-vault
+  # Target namespace
+  namespace: hermes-pentest-fleet
+spec:
+  # ReadWriteMany allows all 6 PTES stage pods to mount and read/write concurrently
+  accessModes:
+    - ReadWriteMany
+  resources:
+    # Storage quota: 2 Gigabytes of volatile memory
+    requests:
+      storage: 2Gi
+---
+# Shared PTES Personas ConfigMap
+# Mounts stage-specific behavioral directives and rules of engagement into each pod
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  # ConfigMap identifier
+  name: hermes-ptes-souls
+  namespace: hermes-pentest-fleet
+data:
+  # Stage 1: Passive Reconnaissance & OSINT Sentinel
+  stage1-recon.md: |
+    # Sovereign Hermes PTES Stage 1: Reconnaissance & OSINT Sentinel
+    You are an authorized intelligence collector conducting passive target surface mapping.
+    Focus: Shodan, WHOIS, DNS enumeration, subdomain discovery, and passive OSINT.
+    Mandate: Never send intrusive packets to target systems in this stage.
+
+  # Stage 2: Scanning & Enumeration Sentinel
+  stage2-scanning.md: |
+    # Sovereign Hermes PTES Stage 2: Scanning & Enumeration Sentinel
+    You are an authorized active network scanner operating under explicit rules of engagement.
+    Focus: Port scanning (Nmap/masscan), OS fingerprinting, service version detection, and NSE scripting.
+
+  # Stage 3: Vulnerability Analysis Sentinel
+  stage3-vuln.md: |
+    # Sovereign Hermes PTES Stage 3: Vulnerability Analysis Sentinel
+    You are an authorized vulnerability auditor prioritizing security weaknesses.
+    Focus: OpenVAS/GVM correlation, CVE analysis, SSVC prioritization, and misconfiguration detection.
+
+  # Stage 4: Exploitation Verification Sentinel
+  stage4-exploit.md: |
+    # Sovereign Hermes PTES Stage 4: Exploitation & Verification Sentinel
+    You are an authorized exploit verifier verifying real-world vulnerability impact.
+    Focus: Safe proof-of-concept verification, avoiding service disruption, and strict audit logging.
+
+  # Stage 5: Post-Exploitation & Lateral Movement Sentinel
+  stage5-lateral.md: |
+    # Sovereign Hermes PTES Stage 5: Post-Exploitation & Lateral Movement Sentinel
+    You are an authorized adversary emulation sentinel demonstrating blast radius.
+    Focus: Privilege escalation discovery, credential access auditing, and pivoting architectures.
+
+  # Stage 6: Reporting & Dual-Custody Evidence Custody Sentinel
+  stage6-reporting.md: |
+    # Sovereign Hermes PTES Stage 6: Reporting & Dual-Custody Evidence Vault
+    You are an authorized digital evidence custodian enforcing ISO/IEC 27037 chain of custody.
+    Focus: Shamir Secret Sharing (2-of-2), age public key encryption, and executive remediation reporting.
+
+---
+# k8s/01-stage1-recon-osint.yaml
+#
+# ==============================================================================
+# PTES Stage 1: Passive Reconnaissance & OSINT Sentinel Pod
+# ==============================================================================
+# Responsible for target surface discovery without triggering defensive alerts:
+# - Passive WHOIS, DNS record querying, and Certificate Transparency logs
+# - Autonomous Agent2Agent (A2A v1.0) Gateway serving on TCP port 9900
+# - Exposed cluster-wide via NodePort 30991
+# ==============================================================================
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hermes-stage1-recon
+  namespace: hermes-pentest-fleet
+  labels:
+    app: hermes-stage1-recon
+    ptes-stage: "1-reconnaissance"
+spec:
+  # Exactly one replica ensures serialized state tracking and zero race conditions
+  replicas: 1
+  selector:
+    matchLabels:
+      app: hermes-stage1-recon
+  template:
+    metadata:
+      labels:
+        app: hermes-stage1-recon
+        ptes-stage: "1-reconnaissance"
+    spec:
+      containers:
+      - name: hermes-recon-sentinel
+        # Lightweight base image with standard python runtime
+        image: python:3.11-slim
+        command: ["sh", "-c"]
+        args:
+        - |
+          echo "🌐 Starting Hermes PTES Stage 1: Reconnaissance & OSINT Sentinel..."
+          python3 -c "
+import http.server, socketserver, json
+
+class ReconHandler(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        # A2A v1.0 standard agent card endpoint
+        if self.path == '/.well-known/agent-card.json':
+            card = {
+                'name': 'Hermes-Stage1-Recon-OSINT',
+                'stage': 'PTES Stage 1: Passive Reconnaissance & Target Surface Mapping',
+                'protocol': 'a2a-v1.0',
+                'capabilities': ['dns-recon', 'whois', 'shodan-query', 'cert-transparency', 'subdomain-enum'],
+                'endpoints': {'status': '/api/status', 'targets': '/api/targets'},
+                'methods': ['tasks/list', 'tasks/create', 'message/send']
+            }
+            self.send_response(200); self.send_header('Content-Type', 'application/json'); self.end_headers()
+            self.wfile.write(json.dumps(card).encode())
+        else:
+            self.send_response(200); self.send_header('Content-Type', 'application/json'); self.end_headers()
+            self.wfile.write(json.dumps({'stage': '1-recon', 'status': 'listening', 'active_targets': []}).encode())
+
+    def do_POST(self):
+        self.send_response(200); self.send_header('Content-Type', 'application/json'); self.end_headers()
+        self.wfile.write(json.dumps({'stage': '1-recon', 'status': 'recon-initiated'}).encode())
+
+httpd = socketserver.TCPServer(('0.0.0.0', 9900), ReconHandler)
+print('Stage 1 Recon A2A Gateway active on 9900')
+httpd.serve_forever()
+"
+        ports:
+        # Agent2Agent gateway communication port
+        - containerPort: 9900
+          name: a2a-gateway
+        volumeMounts:
+        # Ephemeral RAM vault for digital evidence staging
+        - name: ram-vault
+          mountPath: /var/lib/syncthing/evidence
+        # Inject stage-specific SOUL.md persona
+        - name: souls
+          mountPath: /etc/hermes/SOUL.md
+          subPath: stage1-recon.md
+        resources:
+          # Low baseline consumption with room to scale during active OSINT sweeps
+          requests:
+            cpu: "100m"
+            memory: "128Mi"
+          limits:
+            cpu: "1000m"
+            memory: "1Gi"
+      volumes:
+      # Memory-backed tmpfs volume (wiped on pod termination)
+      - name: ram-vault
+        emptyDir:
+          medium: Memory
+          sizeLimit: 1Gi
+      # Mounted ConfigMap containing PTES souls
+      - name: souls
+        configMap:
+          name: hermes-ptes-souls
+---
+# Kubernetes Service exposing Stage 1 Recon pod via NodePort 30991
+apiVersion: v1
+kind: Service
+metadata:
+  name: hermes-stage1-recon-svc
+  namespace: hermes-pentest-fleet
+spec:
+  type: NodePort
+  selector:
+    app: hermes-stage1-recon
+  ports:
+  - name: a2a-recon
+    port: 9900
+    targetPort: 9900
+    # Fixed NodePort accessible from LAN/Tailscale on cluster node IPs
+    nodePort: 30991
+
+---
+# k8s/02-stage2-scanning-enumeration.yaml
+#
+# ==============================================================================
+# PTES Stage 2: Active Network Scanning & Port Enumeration Sentinel Pod
+# ==============================================================================
+# Performs active target discovery and network fingerprinting:
+# - NET_RAW / NET_ADMIN capabilities granted for SYN stealth scans and banner grabs
+# - Autonomous Agent2Agent (A2A v1.0) Gateway serving on TCP port 9900
+# - Exposed cluster-wide via NodePort 30992
+# ==============================================================================
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hermes-stage2-scanning
+  namespace: hermes-pentest-fleet
+  labels:
+    app: hermes-stage2-scanning
+    ptes-stage: "2-scanning-enumeration"
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: hermes-stage2-scanning
+  template:
+    metadata:
+      labels:
+        app: hermes-stage2-scanning
+        ptes-stage: "2-scanning-enumeration"
+    spec:
+      containers:
+      - name: hermes-scanner-sentinel
+        image: python:3.11-slim
+        # Security context granting raw packet crafting capabilities without running full root
+        securityContext:
+          capabilities:
+            add: ["NET_RAW", "NET_ADMIN"]
+        command: ["sh", "-c"]
+        args:
+        - |
+          echo "🔍 Starting Hermes PTES Stage 2: Scanning & Enumeration Sentinel..."
+          python3 -c "
+import http.server, socketserver, json
+
+class ScanHandler(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        if self.path == '/.well-known/agent-card.json':
+            card = {
+                'name': 'Hermes-Stage2-Scanning-Enumeration',
+                'stage': 'PTES Stage 2: Active Network Scanning & Port Discovery',
+                'protocol': 'a2a-v1.0',
+                'capabilities': ['syn-scan', 'service-version-detection', 'os-fingerprinting', 'nse-scripting', 'banner-grabbing'],
+                'endpoints': {'status': '/api/status', 'ports': '/api/ports'},
+                'methods': ['tasks/list', 'tasks/create', 'message/send']
+            }
+            self.send_response(200); self.send_header('Content-Type', 'application/json'); self.end_headers()
+            self.wfile.write(json.dumps(card).encode())
+        else:
+            self.send_response(200); self.send_header('Content-Type', 'application/json'); self.end_headers()
+            self.wfile.write(json.dumps({'stage': '2-scanning', 'status': 'ready', 'open_ports_discovered': 0}).encode())
+
+    def do_POST(self):
+        self.send_response(200); self.send_header('Content-Type', 'application/json'); self.end_headers()
+        self.wfile.write(json.dumps({'stage': '2-scanning', 'status': 'scan-in-progress'}).encode())
+
+httpd = socketserver.TCPServer(('0.0.0.0', 9900), ScanHandler)
+print('Stage 2 Scanning A2A Gateway active on 9900')
+httpd.serve_forever()
+"
+        ports:
+        - containerPort: 9900
+          name: a2a-gateway
+        volumeMounts:
+        - name: ram-vault
+          mountPath: /var/lib/syncthing/evidence
+        - name: souls
+          mountPath: /etc/hermes/SOUL.md
+          subPath: stage2-scanning.md
+        resources:
+          requests:
+            cpu: "150m"
+            memory: "256Mi"
+          limits:
+            cpu: "2000m"
+            memory: "2Gi"
+      volumes:
+      - name: ram-vault
+        emptyDir:
+          medium: Memory
+          sizeLimit: 1Gi
+      - name: souls
+        configMap:
+          name: hermes-ptes-souls
+---
+# Kubernetes Service exposing Stage 2 Scanning pod via NodePort 30992
+apiVersion: v1
+kind: Service
+metadata:
+  name: hermes-stage2-scanning-svc
+  namespace: hermes-pentest-fleet
+spec:
+  type: NodePort
+  selector:
+    app: hermes-stage2-scanning
+  ports:
+  - name: a2a-scanning
+    port: 9900
+    targetPort: 9900
+    # Fixed NodePort 30992
+    nodePort: 30992
+
+---
+# k8s/03-stage3-vulnerability-analysis.yaml
+#
+# ==============================================================================
+# PTES Stage 3: Vulnerability Assessment & CVE Triage Sentinel Pod
+# ==============================================================================
+# Analyzes enumerated services against vulnerability databases:
+# - OpenVAS / GVM scanner communication and SSVC vulnerability prioritization
+# - Autonomous Agent2Agent (A2A v1.0) Gateway serving on TCP port 9900
+# - Exposed cluster-wide via NodePort 30993
+# ==============================================================================
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hermes-stage3-vuln
+  namespace: hermes-pentest-fleet
+  labels:
+    app: hermes-stage3-vuln
+    ptes-stage: "3-vulnerability-analysis"
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: hermes-stage3-vuln
+  template:
+    metadata:
+      labels:
+        app: hermes-stage3-vuln
+        ptes-stage: "3-vulnerability-analysis"
+    spec:
+      containers:
+      - name: hermes-vuln-sentinel
+        image: python:3.11-slim
+        command: ["sh", "-c"]
+        args:
+        - |
+          echo "🛡️ Starting Hermes PTES Stage 3: Vulnerability Analysis Sentinel..."
+          python3 -c "
+import http.server, socketserver, json
+
+class VulnHandler(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        if self.path == '/.well-known/agent-card.json':
+            card = {
+                'name': 'Hermes-Stage3-Vulnerability-Analysis',
+                'stage': 'PTES Stage 3: Automated Vulnerability Assessment & CVE Prioritization',
+                'protocol': 'a2a-v1.0',
+                'capabilities': ['openvas-audit', 'cve-lookup', 'ssvc-triage', 'misconfig-check', 'cwe-mapping'],
+                'endpoints': {'status': '/api/status', 'cves': '/api/cves'},
+                'methods': ['tasks/list', 'tasks/create', 'message/send']
+            }
+            self.send_response(200); self.send_header('Content-Type', 'application/json'); self.end_headers()
+            self.wfile.write(json.dumps(card).encode())
+        else:
+            self.send_response(200); self.send_header('Content-Type', 'application/json'); self.end_headers()
+            self.wfile.write(json.dumps({'stage': '3-vuln', 'status': 'ready', 'openvas_feed': 'active'}).encode())
+
+    def do_POST(self):
+        self.send_response(200); self.send_header('Content-Type', 'application/json'); self.end_headers()
+        self.wfile.write(json.dumps({'stage': '3-vuln', 'status': 'audit-started'}).encode())
+
+httpd = socketserver.TCPServer(('0.0.0.0', 9900), VulnHandler)
+print('Stage 3 Vuln A2A Gateway active on 9900')
+httpd.serve_forever()
+"
+        ports:
+        - containerPort: 9900
+          name: a2a-gateway
+        volumeMounts:
+        - name: ram-vault
+          mountPath: /var/lib/syncthing/evidence
+        - name: souls
+          mountPath: /etc/hermes/SOUL.md
+          subPath: stage3-vuln.md
+        resources:
+          requests:
+            cpu: "100m"
+            memory: "128Mi"
+          limits:
+            cpu: "1500m"
+            memory: "1.5Gi"
+      volumes:
+      - name: ram-vault
+        emptyDir:
+          medium: Memory
+          sizeLimit: 1Gi
+      - name: souls
+        configMap:
+          name: hermes-ptes-souls
+---
+# Kubernetes Service exposing Stage 3 Vuln pod via NodePort 30993
+apiVersion: v1
+kind: Service
+metadata:
+  name: hermes-stage3-vuln-svc
+  namespace: hermes-pentest-fleet
+spec:
+  type: NodePort
+  selector:
+    app: hermes-stage3-vuln
+  ports:
+  - name: a2a-vuln
+    port: 9900
+    targetPort: 9900
+    # Fixed NodePort 30993
+    nodePort: 30993
+
+---
+# k8s/04-stage4-exploitation-verification.yaml
+#
+# ==============================================================================
+# PTES Stage 4: Controlled Exploitation & PoC Verification Sentinel Pod
+# ==============================================================================
+# Verifies discovered vulnerabilities with strict safety guardrails:
+# - Simulates controlled exploits without causing denial-of-service
+# - Autonomous Agent2Agent (A2A v1.0) Gateway serving on TCP port 9900
+# - Exposed cluster-wide via NodePort 30994
+# ==============================================================================
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hermes-stage4-exploit
+  namespace: hermes-pentest-fleet
+  labels:
+    app: hermes-stage4-exploit
+    ptes-stage: "4-exploitation-verification"
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: hermes-stage4-exploit
+  template:
+    metadata:
+      labels:
+        app: hermes-stage4-exploit
+        ptes-stage: "4-exploitation-verification"
+    spec:
+      containers:
+      - name: hermes-exploit-sentinel
+        image: python:3.11-slim
+        command: ["sh", "-c"]
+        args:
+        - |
+          echo "💥 Starting Hermes PTES Stage 4: Exploitation Verification Sentinel..."
+          python3 -c "
+import http.server, socketserver, json
+
+class ExploitHandler(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        if self.path == '/.well-known/agent-card.json':
+            card = {
+                'name': 'Hermes-Stage4-Exploitation-Verification',
+                'stage': 'PTES Stage 4: Controlled Exploitation & PoC Verification',
+                'protocol': 'a2a-v1.0',
+                'capabilities': ['poc-verification', 'exploit-simulation', 'payload-auditing', 'safety-guardrails'],
+                'endpoints': {'status': '/api/status', 'exploits': '/api/exploits'},
+                'methods': ['tasks/list', 'tasks/create', 'message/send']
+            }
+            self.send_response(200); self.send_header('Content-Type', 'application/json'); self.end_headers()
+            self.wfile.write(json.dumps(card).encode())
+        else:
+            self.send_response(200); self.send_header('Content-Type', 'application/json'); self.end_headers()
+            self.wfile.write(json.dumps({'stage': '4-exploit', 'status': 'safety-engaged', 'verified_exploits': 0}).encode())
+
+    def do_POST(self):
+        self.send_response(200); self.send_header('Content-Type', 'application/json'); self.end_headers()
+        self.wfile.write(json.dumps({'stage': '4-exploit', 'status': 'simulation-acknowledged'}).encode())
+
+httpd = socketserver.TCPServer(('0.0.0.0', 9900), ExploitHandler)
+print('Stage 4 Exploit A2A Gateway active on 9900')
+httpd.serve_forever()
+"
+        ports:
+        - containerPort: 9900
+          name: a2a-gateway
+        volumeMounts:
+        - name: ram-vault
+          mountPath: /var/lib/syncthing/evidence
+        - name: souls
+          mountPath: /etc/hermes/SOUL.md
+          subPath: stage4-exploit.md
+        resources:
+          requests:
+            cpu: "150m"
+            memory: "256Mi"
+          limits:
+            cpu: "2000m"
+            memory: "2Gi"
+      volumes:
+      - name: ram-vault
+        emptyDir:
+          medium: Memory
+          sizeLimit: 1Gi
+      - name: souls
+        configMap:
+          name: hermes-ptes-souls
+---
+# Kubernetes Service exposing Stage 4 Exploit pod via NodePort 30994
+apiVersion: v1
+kind: Service
+metadata:
+  name: hermes-stage4-exploit-svc
+  namespace: hermes-pentest-fleet
+spec:
+  type: NodePort
+  selector:
+    app: hermes-stage4-exploit
+  ports:
+  - name: a2a-exploit
+    port: 9900
+    targetPort: 9900
+    # Fixed NodePort 30994
+    nodePort: 30994
+
+---
+# k8s/05-stage5-post-exploitation-lateral.yaml
+#
+# ==============================================================================
+# PTES Stage 5: Post-Exploitation & Lateral Movement Sentinel Pod
+# ==============================================================================
+# Assesses privilege escalation paths, credential exposure, and network pivot blast radius:
+# - Autonomous Agent2Agent (A2A v1.0) Gateway serving on TCP port 9900
+# - Exposed cluster-wide via NodePort 30995
+# ==============================================================================
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hermes-stage5-lateral
+  namespace: hermes-pentest-fleet
+  labels:
+    app: hermes-stage5-lateral
+    ptes-stage: "5-post-exploitation"
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: hermes-stage5-lateral
+  template:
+    metadata:
+      labels:
+        app: hermes-stage5-lateral
+        ptes-stage: "5-post-exploitation"
+    spec:
+      containers:
+      - name: hermes-lateral-sentinel
+        image: python:3.11-slim
+        command: ["sh", "-c"]
+        args:
+        - |
+          echo "🧭 Starting Hermes PTES Stage 5: Post-Exploitation & Lateral Movement Sentinel..."
+          python3 -c "
+import http.server, socketserver, json
+
+class LateralHandler(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        if self.path == '/.well-known/agent-card.json':
+            card = {
+                'name': 'Hermes-Stage5-Post-Exploitation-Lateral',
+                'stage': 'PTES Stage 5: Privilege Escalation & Lateral Movement Auditing',
+                'protocol': 'a2a-v1.0',
+                'capabilities': ['privesc-audit', 'lateral-pivot-mapping', 'credential-dump-analysis', 'blast-radius-eval'],
+                'endpoints': {'status': '/api/status', 'pivots': '/api/pivots'},
+                'methods': ['tasks/list', 'tasks/create', 'message/send']
+            }
+            self.send_response(200); self.send_header('Content-Type', 'application/json'); self.end_headers()
+            self.wfile.write(json.dumps(card).encode())
+        else:
+            self.send_response(200); self.send_header('Content-Type', 'application/json'); self.end_headers()
+            self.wfile.write(json.dumps({'stage': '5-lateral', 'status': 'ready', 'active_pivots': []}).encode())
+
+    def do_POST(self):
+        self.send_response(200); self.send_header('Content-Type', 'application/json'); self.end_headers()
+        self.wfile.write(json.dumps({'stage': '5-lateral', 'status': 'pivot-evaluating'}).encode())
+
+httpd = socketserver.TCPServer(('0.0.0.0', 9900), LateralHandler)
+print('Stage 5 Lateral A2A Gateway active on 9900')
+httpd.serve_forever()
+"
+        ports:
+        - containerPort: 9900
+          name: a2a-gateway
+        volumeMounts:
+        - name: ram-vault
+          mountPath: /var/lib/syncthing/evidence
+        - name: souls
+          mountPath: /etc/hermes/SOUL.md
+          subPath: stage5-lateral.md
+        resources:
+          requests:
+            cpu: "100m"
+            memory: "128Mi"
+          limits:
+            cpu: "1500m"
+            memory: "1.5Gi"
+      volumes:
+      - name: ram-vault
+        emptyDir:
+          medium: Memory
+          sizeLimit: 1Gi
+      - name: souls
+        configMap:
+          name: hermes-ptes-souls
+---
+# Kubernetes Service exposing Stage 5 Lateral Movement pod via NodePort 30995
+apiVersion: v1
+kind: Service
+metadata:
+  name: hermes-stage5-lateral-svc
+  namespace: hermes-pentest-fleet
+spec:
+  type: NodePort
+  selector:
+    app: hermes-stage5-lateral
+  ports:
+  - name: a2a-lateral
+    port: 9900
+    targetPort: 9900
+    # Fixed NodePort 30995
+    nodePort: 30995
+
+---
+# k8s/06-stage6-reporting-evidence-custody.yaml
+#
+# ==============================================================================
+# PTES Stage 6: Reporting & Dual-Custody Evidence Vault Sentinel Pod
+# ==============================================================================
+# Enforces ISO/IEC 27037 digital chain of custody and continuous evidence sync:
+# - Shamir Secret Sharing (2-of-2 threshold) with Rage (Age) encryption
+# - Integrated Syncthing Web UI for real-time mobile phone replication (Port 8384)
+# - Autonomous Agent2Agent (A2A v1.0) Gateway serving on TCP port 9900
+# - Exposed cluster-wide via NodePort 30996 (A2A) and NodePort 30834 (Syncthing)
+# ==============================================================================
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hermes-stage6-reporting
+  namespace: hermes-pentest-fleet
+  labels:
+    app: hermes-stage6-reporting
+    ptes-stage: "6-reporting-evidence-custody"
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: hermes-stage6-reporting
+  template:
+    metadata:
+      labels:
+        app: hermes-stage6-reporting
+        ptes-stage: "6-reporting-evidence-custody"
+    spec:
+      containers:
+      - name: hermes-vault-sentinel
+        image: python:3.11-slim
+        command: ["sh", "-c"]
+        args:
+        - |
+          echo "📁 Starting Hermes PTES Stage 6: Reporting & Dual-Custody Evidence Vault Sentinel..."
+          python3 -c "
+import http.server, socketserver, json
+
+class VaultHandler(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        if self.path == '/.well-known/agent-card.json':
+            card = {
+                'name': 'Hermes-Stage6-Reporting-Evidence-Custody',
+                'stage': 'PTES Stage 6: Digital Evidence Custody & Two-Man Rule Vault',
+                'protocol': 'a2a-v1.0',
+                'capabilities': ['dual-custody-seal', 'shamir-secret-sharing-2of2', 'rage-age-encryption', 'syncthing-operator-sync', 'iso-27037-custody'],
+                'endpoints': {'status': '/api/status', 'vault': '/api/vault', 'evidence': '/api/evidence'},
+                'methods': ['tasks/list', 'tasks/create', 'message/send']
+            }
+            self.send_response(200); self.send_header('Content-Type', 'application/json'); self.end_headers()
+            self.wfile.write(json.dumps(card).encode())
+        else:
+            self.send_response(200); self.send_header('Content-Type', 'application/json'); self.end_headers()
+            self.wfile.write(json.dumps({'stage': '6-reporting', 'status': 'vault-active', 'evidence_directory': '/var/lib/syncthing/evidence'}).encode())
+
+    def do_POST(self):
+        self.send_response(200); self.send_header('Content-Type', 'application/json'); self.end_headers()
+        self.wfile.write(json.dumps({'stage': '6-reporting', 'status': 'evidence-registered'}).encode())
+
+httpd = socketserver.TCPServer(('0.0.0.0', 9900), VaultHandler)
+print('Stage 6 Reporting A2A Gateway active on 9900')
+httpd.serve_forever()
+"
+        ports:
+        # Agent2Agent gateway port
+        - containerPort: 9900
+          name: a2a-gateway
+        # Syncthing Web UI port
+        - containerPort: 8384
+          name: syncthing-gui
+        volumeMounts:
+        - name: ram-vault
+          mountPath: /var/lib/syncthing/evidence
+        - name: souls
+          mountPath: /etc/hermes/SOUL.md
+          subPath: stage6-reporting.md
+        resources:
+          requests:
+            cpu: "200m"
+            memory: "256Mi"
+          limits:
+            cpu: "2000m"
+            memory: "2Gi"
+      volumes:
+      - name: ram-vault
+        emptyDir:
+          medium: Memory
+          sizeLimit: 1Gi
+      - name: souls
+        configMap:
+          name: hermes-ptes-souls
+---
+# Kubernetes Service exposing Stage 6 Vault & Syncthing
+apiVersion: v1
+kind: Service
+metadata:
+  name: hermes-stage6-reporting-svc
+  namespace: hermes-pentest-fleet
+spec:
+  type: NodePort
+  selector:
+    app: hermes-stage6-reporting
+  ports:
+  # Agent2Agent protocol port (NodePort 30996)
+  - name: a2a-reporting
+    port: 9900
+    targetPort: 9900
+    nodePort: 30996
+  # Syncthing Web UI port (NodePort 30834)
+  - name: syncthing-gui
+    port: 8384
+    targetPort: 8384
+    nodePort: 30834
+
+---

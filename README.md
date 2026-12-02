@@ -1,55 +1,45 @@
-# 🛡️ Cyber Swiss Army Knife - AI Agent Skill Generator 
+# 🛡️ Cyber Swiss Army Knife — Sovereign Pentest Fleet & HermesAgent Suite
 
-A local-first, highly specialized personal AI infrastructure and pentesting environment that bridges a Windows host with a WSL (Ubuntu) backend. This system is designed around a "markdown-first" philosophy for processing penetration testing logs, categorizing MITRE ATT&CK tactics, and orchestrating workflows using local LLMs.
+A declarative, cross-platform penetration testing and AI-assisted security operations suite built on **Nix Flakes**, **HermesAgent**, and **Bubblewrap** sandboxing. Designed around a **Markdown-first** philosophy (`SOUL.md`, `SKILL.md`, and shared memory files), it runs reproducibly across **NixOS**, **Generic Linux**, **macOS (Apple Silicon/Intel)**, **Windows (NixOS-WSL2)**, and **Kubernetes (K3s)**.
 
 ---
 
-## 🚀 System Architecture
+## 🚀 Key Capabilities
 
-```mermaid
-graph TD
-    A[Local Documents & Logs] -->|1. Read by script| B[Python Client]
-    B -->|2. POST API Request| C[Langflow API localhost:7860]
-    C -->|3. Query Local Model| D[Ollama Local LLMs]
-    D -->|4. Return Response| C
-    C -->|5. Write Markdown Output| E[Obsidian Vault SKILLS.md]
-    F[Telegram Bot Admin Control] -.->|Secure remote command| G[OpenClaw Tailnet]
-```
-
-### 1. Core philosophy
-The system is inspired by the **markdown-first** philosophy, using structured markdown files as the primary knowledge base. This ensures maximum portability, long-term readability, and easy searchability with standard command-line tools.
-
-### 2. Infrastructure Stack
-* **Host Environment**: Windows with PyCharm IDE.
-* **Backend Environment**: Ubuntu on WSL for Linux-native security and network tools.
-* **Local LLMs**: [Ollama](https://ollama.com/) running local, offline models (such as `qwen3.5:0.8b`) to ensure privacy and data ownership.
-* **Orchestration**: [Langflow](https://www.langflow.org/) exposing a local orchestration pipeline API at `http://localhost:7860`.
-* **IDE Integration**: MCP (Multi-Capability Peripheral) servers bridge PyCharm with the WSL filesystem and tools.
-* **Secure Remote Access**: [OpenClaw](https://github.com/openclaw) configured on a Tailscale network (Tailnet), with a Telegram Bot for remote administrative control and notifications.
+* **Ephemeral PTES DevShells (Stages 1–6):** Hermetic, disposable developer shells (`recon`, `enum`, `vuln`, `exploit`, `post-exploit`, `forensics`, `blue-team`, `purple-team`, `osint`) that never pollute the host OS.
+* **Jailed HermesAgent Sandboxing:** Runs local-first AI agents inside unprivileged Linux namespaces (`bwrap` on Linux/WSL) or POSIX sandboxes (macOS) with stage-specific security personas (`Flake/Souls/cyber-*.md`).
+* **ISO/IEC 27037 Dual-Custody Evidence Vault:** Implements a 2-of-2 Two-Man Rule (`evidence-vault`) combining Shamir's Secret Sharing (`ssss`), `rage` (Age) public-key encryption, and AES-256-GCM so neither the operator nor the client can unseal captured evidence alone.
+* **Agent2Agent (A2A v1.0) & Multi-Format Appliances:** Exports a single declarative NixOS configuration into Live ISOs, Proxmox LXC containers, Docker/OCI images, VirtualBox/VMware/Hyper-V/QCOW2 images, or an instant local QEMU VM.
+* **Interactive Multi-OS Playbooks:** Four Jupyter notebooks (`Flake/Notebooks/`) covering step-by-step operations for NixOS, Generic Linux, macOS, and Windows WSL2.
 
 ---
 
 ## 📁 Repository Structure
 
-* `trigger_langflow.py` - Standard library-only portable Python script to stream text/docs to the Langflow API.
-* `ARCHITECTURE.md` - Core system architecture specifications.
-* `MEMORY.md` - Operational log of recent configuration changes and wins.
-* `Langflow/` - Custom Langflow pipeline exports and definitions.
-* `Documents/` / `Source-Documents/` - Markdown files, log inputs, and reference docs.
-* `Skills/` - Structured capability files and pentesting checklists output by the system.
-* `Snippets/` - Useful helper scripts and configurations.
+* **`Journal.md`** — Development journal detailing the migration to Nix Flakes, jailed DevShells, and HermesAgent.
+* **`Architecture.md`** — Plain-language Nix Flake primer and multi-node topology guide.
+* **`Troubleshooting-Log.md`** — Verified root-cause engineering fixes for local LLMs, Nix, and K3s.
+* **`myst.yml`** — Jupyter Book 2 / MyST configuration for building HTML, Typst PDF, and DOCX documentation.
+* **`Flake/`** — Standalone colleague evaluation suite (`flake.nix`, `justfile`, `configuration.nix`, `darwin-configuration.nix`, `wsl-configuration.nix`, `JailedHermes.nix`, `Souls/`, `k8s/`, and `Notebooks/`).
+* **`Source-Documents/` & `Documents/`** — Reference manuals, source documents, and raw operational notes.
+* **`Skills/` & `Snippets/`** — Structured `SKILL.md` capability runbooks and helper scripts.
 
 ---
 
-## 🛠️ Getting Started
+## 🛠️ Quick Start
 
 ### Prerequisites
-1. **Python 3.10+** (using only standard libraries for the integration script).
-2. **Ollama** installed locally and running.
-3. **Langflow** running on port `7860`.
+1. [Nix](https://nixos.org/download/) with Flakes enabled (`experimental-features = nix-command flakes`).
+2. [`just`](https://github.com/casey/just) command runner (optional, or invoke `nix develop` directly).
 
-### Running the Integration Script
-To send document text to your local Langflow pipeline:
-```powershell
-python trigger_langflow.py --flow-id <YOUR_FLOW_ID> --path <PATH_TO_DOCUMENT>
-```
+### Launch an Ephemeral Pentest DevShell
+```bash
+cd Flake
+
+# View all 48 available recipes
+just
+
+# Enter a PTES stage shell (e.g., Reconnaissance or Enumeration)
+just recon
+just enum
+just forensics
